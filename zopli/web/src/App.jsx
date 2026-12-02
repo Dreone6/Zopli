@@ -1,0 +1,297 @@
+import { useCallback, useEffect, useState } from "react";
+import Header from "./components/Header";
+import Footer from "./components/Footer";
+import TodayPage from "./pages/TodayPage";
+import ArchiveListPage from "./pages/ArchiveListPage";
+import ArchiveDetailPage from "./pages/ArchiveDetailPage";
+import MemberPortalPage from "./pages/MemberPortalPage";
+import AdminDashboardPage from "./pages/AdminDashboardPage";
+import { BACKUP_FAILOVER_DROP, TODAYS_DROP } from "./data/dailyDrop";
+import { findArchiveReviewBySlug } from "./data/archiveReviews";
+import { supabase } from "./lib/supabase";
+import {
+  isUnwrappedToday,
+  loadZopliState,
+  logBuyItNowClick,
+  markActivityPurchased,
+  recordDailyCheckIn,
+  saveZopliState,
+  signOutLocalMember,
+  toggleSavedQueueItem,
+} from "./lib/storage";
+
+/**
+ * Bulletproof route resolver that works identically on:
+ * - Vercel / Cloudflare production clean URLs (/admin, /portal, /archive, /archive/:slug)
+ * - Hash routes (#/admin, #/portal, #/archive, #admin)
+ * - Query param routes (?view=admin, ?view=portal, ?view=archive)
+ * - Remote preview reverse proxies (even when hosted under /proxy/<port>/...)
+ */
+function normalizeRouteCandidate(raw) {
+  if (!raw) return "/";
+  let cleaned = String(raw).trim();
+  if (cleaned.startsWith("#")) cleaned = cleaned.slice(1);
+  if (!cleaned.startsWith("/")) cleaned = `/${cleaned}`;
+  cleaned = cleaned.replace(/\/+$/, "") || "/";
+
+  // Match suffix routes cleanly even behind reverse-proxy path prefixes
+  if (/(^|\/)(admin|founder-preview)$/i.test(cleaned)) return "/admin";
+  if (/(^|\/)portal$/i.test(cleaned)) return "/portal";
+  if (/(^|\/)archive$/i.test(cleaned)) return "/archive";
+
+  const archiveMatch = cleaned.match(/\/archive\/([^/?#]+)$/i);
+  if (archiveMatch) return `/archive/${decodeURIComponent(archiveMatch[1])}`;
+
+  return "/";
+}
+
+function resolveCurrentRoute() {
+  if (typeof window === "undefined") return "/";
+
+  // 1. Hash route takes top priority (never stripped by proxies or iframes)
+  const rawHash = window.location.hash || "";
+  // Ignore Supabase OAuth callback hash tokens (#access_token=...)
+  if (rawHash && !rawHash.includes("access_token=") && !rawHash.includes("error_description=")) {
+    const fromHash = normalizeRouteCandidate(rawHash);
+    if (fromHash !== "/" || rawHash === "#/" || rawHash === "#") {
+      return fromHash;
+    }
+  }
+
+  // 2. Query parameter (?view=admin | ?view=portal | ?view=archive)
+  const params = new URLSearchParams(window.location.search);
+  const viewParam = params.get("view");
+  if (viewParam) {
+    return normalizeRouteCandidate(viewParam);
+  }
+
+  // 3. Pathname (supports both clean Vercel URLs and prefixed proxy paths)
+  return normalizeRouteCandidate(window.location.pathname || "/");
+}
+
+function isReverseProxiedPath() {
+  if (typeof window === "undefined") return false;
+  return /^\/(proxy|preview|ports|devbox)\b/i.test(window.location.pathname || "");
+}
+
+export default function App() {
+  const [path, setPath] = useState(resolveCurrentRoute);
+  const [state, setState] = useState(loadZopliState);
+  const [failoverActive, setFailoverActive] = useState(false);
+
+  const activeDrop = failoverActive ? BACKUP_FAILOVER_DROP : TODAYS_DROP;
+  const unwrapped = isUnwrappedToday(state);
+
+  const navigate = useCallback((nextRaw) => {
+    const nextPath = normalizeRouteCandidate(nextRaw);
+    setPath(nextPath);
+
+    try {
+      const targetHash = `#${nextPath}`;
+      if (isReverseProxiedPath()) {
+        // Keep proxy pathname intact and route safely via hash
+        if (window.location.hash !== targetHash) {
+          window.location.hash = targetHash;
+        }
+      } else {
+        // Clean URLs on localhost & Vercel production (remove stale ?view= param)
+        window.history.pushState({ route: nextPath }, "", nextPath);
+      }
+    } catch {
+      // Fallback safely if sandboxed iframe restricts history.pushState
+      window.location.hash = `#${nextPath}`;
+    }
+
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }, []);
+
+  useEffect(() => {
+    const syncRoute = () => setPath(resolveCurrentRoute());
+    window.addEventListener("popstate", syncRoute);
+    window.addEventListener("hashchange", syncRoute);
+    return () => {
+      window.removeEventListener("popstate", syncRoute);
+      window.removeEventListener("hashchange", syncRoute);
+    };
+  }, []);
+
+  // Sync live Supabase OAuth session (Google OAuth / Magic Link) when configured
+  useEffect(() => {
+    if (!supabase) return undefined;
+
+    supabase.auth.getSession().then(({ data }) => {
+      const user = data?.session?.user;
+      if (user?.email) {
+        setState((prev) =>
+          saveZopliState({
+            ...prev,
+            memberEmail: user.email.toLowerCase(),
+            memberName: user.user_metadata?.full_name || user.user_metadata?.name || prev.memberName,
+            authProvider: user.app_metadata?.provider || "google",
+          })
+        );
+      }
+    });
+
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+      const user = session?.user;
+      if (user?.email) {
+        setState((prev) =>
+          saveZopliState({
+            ...prev,
+            memberEmail: user.email.toLowerCase(),
+            memberName: user.user_metadata?.full_name || user.user_metadata?.name || prev.memberName,
+            authProvider: user.app_metadata?.provider || "google",
+          })
+        );
+      }
+    });
+
+    return () => sub?.subscription?.unsubscribe();
+  }, []);
+
+  useEffect(() => {
+    if (path === "/archive") {
+      document.title = "Product Review Archive | ZOPLI";
+    } else if (path.startsWith("/archive/")) {
+      const slug = path.replace("/archive/", "").replace(/\/+$/, "");
+      const review = findArchiveReviewBySlug(slug);
+      document.title = review ? `${review.title} | ZOPLI` : "Archive Review | ZOPLI";
+    } else if (path === "/portal") {
+      document.title = "Member Portal | ZOPLI";
+    } else if (path === "/admin") {
+      document.title = "Founder Command Center | ZOPLI";
+    } else {
+      document.title = "ZOPLI — One Day. One Deal. One Surprise.";
+    }
+  }, [path]);
+
+  function handleUnwrap() {
+    setState((prev) => recordDailyCheckIn(prev, { unwrapped: true, drop: activeDrop }));
+  }
+
+  function handleEnableInstantOpen() {
+    setState((prev) => {
+      const checked = recordDailyCheckIn(prev, { unwrapped: true, drop: activeDrop });
+      return saveZopliState({ ...checked, instantOpenPref: true });
+    });
+  }
+
+  function handleResetUnwrap() {
+    setState((prev) => saveZopliState({ ...prev, unwrappedDates: {}, instantOpenPref: false }));
+  }
+
+  function handleVote(verdict) {
+    setState((prev) => recordDailyCheckIn(prev, { verdict, drop: activeDrop }));
+  }
+
+  function handleSaveQueue(item) {
+    setState((prev) => toggleSavedQueueItem(prev, item));
+  }
+
+  function handleBuyClick(drop) {
+    setState((prev) => logBuyItNowClick(prev, drop));
+  }
+
+  function handleMarkBought(slug) {
+    setState((prev) => markActivityPurchased(prev, slug));
+  }
+
+  function handleSignOut() {
+    setState((prev) => signOutLocalMember(prev));
+  }
+
+  function handleSimulateLegacyUpgrade(interval) {
+    setState((prev) =>
+      saveZopliState({
+        ...prev,
+        memberTier: "founding_legacy",
+        legacyBillingInterval: interval,
+      })
+    );
+  }
+
+  function handleJoinWaitlist(email) {
+    setState((prev) =>
+      saveZopliState({
+        ...prev,
+        waitlistJoined: { ...prev.waitlistJoined, [activeDrop.id]: email },
+      })
+    );
+  }
+
+  let view = null;
+  if ((path === "/admin" || path === "/portal") && !import.meta.env.DEV) {
+    view = <section className="z-container"><h1>Coming soon</h1><p>Member and founder access are disabled in this preview.</p><button className="z-btn-orange" onClick={() => navigate("/")}>Back to today’s preview</button></section>;
+  } else if (path === "/admin") {
+    view = (
+      <AdminDashboardPage
+        failoverActive={failoverActive}
+        onToggleFailover={() => setFailoverActive((v) => !v)}
+        onResetUnwrap={handleResetUnwrap}
+        outboundClicksLive={state.outboundClickCount || 0}
+        navigate={navigate}
+      />
+    );
+  } else if (path === "/portal") {
+    view = (
+      <MemberPortalPage
+        state={state}
+        onSignedIn={(updated) => setState(updated)}
+        onSignOut={handleSignOut}
+        onRemoveSaved={handleSaveQueue}
+        onMarkBought={handleMarkBought}
+        onSimulateLegacyUpgrade={handleSimulateLegacyUpgrade}
+        navigate={navigate}
+      />
+    );
+  } else if (path === "/archive") {
+    view = <ArchiveListPage navigate={navigate} savedQueue={state.savedQueue} onSaveQueue={handleSaveQueue} />;
+  } else if (path.startsWith("/archive/")) {
+    const slug = path.replace("/archive/", "").replace(/\/+$/, "");
+    view = (
+      <ArchiveDetailPage
+        slug={slug}
+        navigate={navigate}
+        savedQueue={state.savedQueue}
+        onSaveQueue={handleSaveQueue}
+      />
+    );
+  } else {
+    view = (
+      <TodayPage
+        drop={activeDrop}
+        failoverActive={failoverActive}
+        unwrapped={unwrapped}
+        state={state}
+        onUnwrap={handleUnwrap}
+        onEnableInstantOpen={handleEnableInstantOpen}
+        onVote={handleVote}
+        onSaveQueue={handleSaveQueue}
+        onBuyClick={handleBuyClick}
+        onSubscribed={(updated) => setState(updated)}
+        onJoinWaitlist={() => {}}
+        navigate={navigate}
+      />
+    );
+  }
+
+  return (
+    <div className="z-app">
+      <div role="status" style={{background:"#FFF3CD",color:"#4A3100",padding:"10px 16px",textAlign:"center",fontWeight:700}}>PRIVATE DEVELOPMENT PREVIEW — illustrative products, prices and statistics. Purchases, alerts and memberships are not active.</div>
+      <Header
+        currentPath={path}
+        navigate={navigate}
+        streakDays={state.streakDays}
+        umbrellas={state.umbrellas}
+        umbrellaUsedNotice={state.umbrellaUsedNotice}
+        memberTier={state.memberTier}
+        savedCount={state.savedQueue.length}
+      />
+      <main className="z-main" key={path}>
+        {view}
+      </main>
+      <Footer navigate={navigate} />
+    </div>
+  );
+}

@@ -1,0 +1,45 @@
+name: ZOPLI Live 2-Hour Price & Stock Watchdog
+
+on:
+  schedule:
+    # Runs every 2 hours on the 45th minute (T-15 min before midnight drop + every 2h live)
+    - cron: "45 */2 * * *"
+  workflow_dispatch:
+
+jobs:
+  watchdog:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install -r engine/requirements.txt
+
+      - name: Run Engine Self-Tests & Live Check Verification
+        env:
+          ZOPLI_ALERT_WEBHOOK_URL: ${{ secrets.ZOPLI_ALERT_WEBHOOK_URL }}
+        run: |
+          pytest -v engine/tests/test_engine.py
+          python3 -c "
+          import json
+          from pathlib import Path
+          from engine.watchdog import run_live_check, dispatch_alert
+          shortlist = Path('engine/daily_shortlist_output.json')
+          if shortlist.exists():
+              data = json.loads(shortlist.read_text())
+              top = data.get('top_finalists', [])
+              if top:
+                  item = top[0]
+                  res = run_live_check(item['sku'], item['affiliate_url'], item['landed_price'])
+                  print(json.dumps(res.to_dict(), indent=2))
+                  if res.trigger_failover:
+                      dispatch_alert(res)
+          else:
+              print('No active shortlist JSON yet; self-test passed cleanly.')
+          "

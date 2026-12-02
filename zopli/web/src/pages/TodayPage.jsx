@@ -1,0 +1,554 @@
+import { useState } from "react";
+import UnwrapWrapper from "../components/UnwrapWrapper";
+import EmailCapture from "../components/EmailCapture";
+import { buildCleanBuyUrl } from "../lib/storage";
+import { buildSpoilerFreeShareCard, shareOrCopyText } from "../lib/shareCard";
+import { useParallaxTilt, useReveal } from "../lib/useReveal";
+import {
+  ZopliArrowRightIcon,
+  ZopliArrowUpRightIcon,
+  ZopliBoltIcon,
+  ZopliBookmarkIcon,
+  ZopliBoxIcon,
+  ZopliCheckBadgeIcon,
+  ZopliCloseIcon,
+  ZopliCopyIcon,
+  ZopliFlameIcon,
+  ZopliPlusMinusIcon,
+  ZopliShareIcon,
+  ZopliShieldIcon,
+  ZopliSparkIcon,
+  ZopliStarIcon,
+  ZopliTagIcon,
+  ZopliThumbDownIcon,
+  ZopliTrendDownIcon,
+} from "../components/ZopliIcons";
+
+const MARQUEE_ITEMS = [
+  "One Day",
+  "One Deal",
+  "One Surprise",
+  "Highest Quality Available",
+  "Best Daily Deals",
+  "Rotates Midnight EST",
+];
+
+export default function TodayPage({
+  drop,
+  failoverActive,
+  unwrapped,
+  state,
+  onUnwrap,
+  onEnableInstantOpen,
+  onVote,
+  onSaveQueue,
+  onBuyClick,
+  onSubscribed,
+  onJoinWaitlist,
+  navigate,
+}) {
+  const [selectedBarIdx, setSelectedBarIdx] = useState(drop.priceHistory90d.length - 1);
+  const [openAccordion, setOpenAccordion] = useState("overview");
+  const [showShareDrawer, setShowShareDrawer] = useState(false);
+  const [shareMsg, setShareMsg] = useState("");
+  const [copiedCode, setCopiedCode] = useState(false);
+  const [showWaitlist, setShowWaitlist] = useState(false);
+  const [waitlistEmail, setWaitlistEmail] = useState("");
+
+  const photoTilt = useParallaxTilt(2.4);
+  const priceReveal = useReveal(0.08);
+  const emailReveal = useReveal(0.08);
+
+  const userVerdict = state.verdicts[drop.id] || null;
+  const isSaved = state.savedQueue.some((i) => i.slug === drop.slug);
+  const buyUrl = buildCleanBuyUrl(drop, state.memberSubId);
+
+  const copCount = drop.initialVerdictCounts.cop + (userVerdict === "cop" ? 1 : 0);
+  const passCount = drop.initialVerdictCounts.pass + (userVerdict === "pass" ? 1 : 0);
+  const stealPct = Math.round((copCount / Math.max(1, copCount + passCount)) * 100);
+
+  const maxHistPrice = Math.max(...drop.priceHistory90d.map((p) => p.price));
+  const activeHistPt = drop.priceHistory90d[selectedBarIdx] || drop.priceHistory90d[drop.priceHistory90d.length - 1];
+
+  const shareText = buildSpoilerFreeShareCard({
+    dropNumber: drop.dropNumber,
+    discountPct: drop.discountVs90dPct,
+    rating: drop.rating,
+    verdict: userVerdict || "cop",
+    streakDays: state.streakDays,
+  });
+
+  function scrollToPriceProof() {
+    priceReveal.ref.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  async function handleShare() {
+    const res = await shareOrCopyText(shareText);
+    setShareMsg(res === "shared" ? "Shared!" : "Copied spoiler-free card!");
+    window.setTimeout(() => setShareMsg(""), 2500);
+  }
+
+  async function handleCopyCode(code) {
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopiedCode(true);
+      window.setTimeout(() => setCopiedCode(false), 1800);
+    } catch {
+      // Ignore clipboard errors in restricted iframes
+    }
+  }
+
+  function handleWaitlistSubmit(e) {
+    e.preventDefault();
+    if (!waitlistEmail.trim().includes("@")) return;
+    onJoinWaitlist(waitlistEmail.trim());
+    setWaitlistEmail("");
+    setShowWaitlist(false);
+  }
+
+  function toggleAccordion(key) {
+    setOpenAccordion((prev) => (prev === key ? "" : key));
+  }
+
+  return (
+    <div className="z-today-flow">
+      <div className="z-container">
+        {failoverActive && (
+          <div className="z-failover-banner" role="alert">
+            <ZopliBoltIcon size={17} />
+            <span>Today’s first deal sold out early — Bonus Second-Chance Drop #2 is live now.</span>
+          </div>
+        )}
+
+        {!unwrapped ? (
+          <UnwrapWrapper drop={drop} onUnwrap={onUnwrap} onEnableInstantOpen={onEnableInstantOpen} />
+        ) : (
+          <>
+            {/* CRISP 2-COLUMN EDITORIAL STOREFRONT HERO (Clean, Bright & Unobstructed) */}
+            <article className="z-hero-stage z-anim-enter">
+              {/* LEFT COLUMN: Clean Full-Bleed Studio Gallery + Calm Value Promise Row */}
+              <div className="z-hero-media-col">
+                <div
+                  className="z-photo-gallery"
+                  style={photoTilt.style}
+                  onMouseMove={photoTilt.onMouseMove}
+                  onMouseLeave={photoTilt.onMouseLeave}
+                >
+                  <div className="z-photo-badges">
+                    <span className="z-pill-cat">{drop.category}</span>
+                    <span className="z-pill-save">
+                      SAVE ${drop.savingsAmount.toFixed(0)} · {Math.round(drop.discountVs90dPct)}% OFF
+                    </span>
+                  </div>
+                  <img src={drop.image} alt={drop.imageAlt} className="z-photo-img" />
+                </div>
+
+                {/* Pet Finn-inspired clean 3-pillar promise strip (Custom ZOPLI Icons) */}
+                <div className="z-promise-strip">
+                  <div className="z-promise-item">
+                    <ZopliCheckBadgeIcon size={20} />
+                    <div>
+                      <strong>Highest Quality</strong>
+                      <span>Hand-curated daily</span>
+                    </div>
+                  </div>
+                  <div className="z-promise-item">
+                    <ZopliTagIcon size={19} />
+                    <div>
+                      <strong>Verified Savings</strong>
+                      <span>Real 90-day price drop</span>
+                    </div>
+                  </div>
+                  <div className="z-promise-item">
+                    <ZopliShieldIcon size={20} />
+                    <div>
+                      <strong>Direct Fulfillment</strong>
+                      <span>Brand warranty included</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* RIGHT COLUMN: Crisp Typography, Price Box, Clean "Buy It Now", Ritual & Accordions */}
+              <div className="z-hero-detail-col">
+                <div className="z-drop-meta">
+                  <span>DROP #{String(drop.dropNumber).padStart(3, "0")}</span>
+                  <span className="z-meta-sep" aria-hidden="true" />
+                  <span>{drop.dateLabel}</span>
+                  <span className="z-meta-sep" aria-hidden="true" />
+                  <span className="z-meta-live">{drop.lastVerifiedLabel}</span>
+                </div>
+
+                <h1 className="z-hero-title">{drop.title}</h1>
+
+                {/* Clean Pura Vida / Pet Finn Rating Line */}
+                <div className="z-rating-row">
+                  <div className="z-stars" aria-label={`Rated ${drop.rating} out of 5`}>
+                    {[1, 2, 3, 4, 5].map((n) => (
+                      <ZopliStarIcon key={n} size={15} filled={n <= Math.round(drop.rating)} />
+                    ))}
+                  </div>
+                  <span className="z-rating-score">{drop.rating.toFixed(1)}</span>
+                  <span className="z-rating-count">({drop.reviewCount.toLocaleString()} customer reviews)</span>
+                </div>
+
+                <p className="z-hero-sub">{drop.subhead}</p>
+
+                {/* Crisp Airy Pricing & Embedded "Buy It Now" Module */}
+                <div className="z-buy-panel">
+                  <div className="z-price-row">
+                    <div className="z-price-stack">
+                      <span className="z-price-big">${drop.currentPrice.toFixed(2)}</span>
+                      <span className="z-price-was">${drop.typical90dPrice.toFixed(2)}</span>
+                      <span className="z-price-badge-inline">{drop.priceBadge}</span>
+                    </div>
+                    <button type="button" className="z-price-jump" onClick={scrollToPriceProof}>
+                      <ZopliTrendDownIcon size={15} />
+                      <span>90-day price history</span>
+                    </button>
+                  </div>
+
+                  <div className="z-ship-code-row">
+                    <span className="z-ship-pill">{drop.shippingLabel}</span>
+                    {drop.promoCode && (
+                      <button
+                        type="button"
+                        className="z-promo-pill"
+                        onClick={() => handleCopyCode(drop.promoCode)}
+                      >
+                        <ZopliCopyIcon size={13} copied={copiedCode} />
+                        <span>{copiedCode ? "Code Copied" : `Code: ${drop.promoCode}`}</span>
+                      </button>
+                    )}
+                  </div>
+
+                  <a
+                    href={buyUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    id="primary-buy-now-cta"
+                    className="z-buy-btn"
+                    onClick={() => onBuyClick(drop)}
+                  >
+                    <span>
+                      {drop.isAmazonMerchant
+                        ? `Buy It Now on Amazon — $${drop.currentPrice.toFixed(2)}`
+                        : `Buy It Now — $${drop.currentPrice.toFixed(2)}`}
+                    </span>
+                    <ZopliArrowUpRightIcon size={19} />
+                  </a>
+
+                  <p className="z-ftc-micro">
+                    Sold &amp; shipped directly by <strong>{drop.merchantName}</strong> · Partner link
+                  </p>
+                </div>
+
+                {/* 5-Second Community Verdict + Save + Share (100% Custom Icons) */}
+                <div className="z-inline-actions">
+                  <div className="z-action-group">
+                    <button
+                      type="button"
+                      id="verdict-btn-cop"
+                      className={`z-action-btn ${userVerdict === "cop" ? "is-active-orange" : ""}`}
+                      onClick={() => onVote("cop")}
+                    >
+                      <ZopliFlameIcon size={15} active={userVerdict === "cop"} />
+                      <span>Steal ({stealPct}%)</span>
+                    </button>
+                    <button
+                      type="button"
+                      id="verdict-btn-pass"
+                      className={`z-action-btn ${userVerdict === "pass" ? "is-active-dark" : ""}`}
+                      onClick={() => onVote("pass")}
+                    >
+                      <ZopliThumbDownIcon size={15} />
+                      <span>Pass ({100 - stealPct}%)</span>
+                    </button>
+                    <button
+                      type="button"
+                      id="save-queue-btn"
+                      className={`z-action-btn ${isSaved ? "is-active-sky" : ""}`}
+                      onClick={() => onSaveQueue(drop)}
+                    >
+                      <ZopliBookmarkIcon size={15} saved={isSaved} />
+                      <span>{isSaved ? "Saved" : "Save"}</span>
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    id="toggle-share-card-btn"
+                    className="z-action-btn is-subtle"
+                    onClick={() => setShowShareDrawer((v) => !v)}
+                  >
+                    <ZopliShareIcon size={15} />
+                    <span>Share</span>
+                  </button>
+                </div>
+
+                {showShareDrawer && (
+                  <div className="z-share-drawer">
+                    <div className="z-share-head">
+                      <span>Spoiler-Free Share Card</span>
+                      <button
+                        type="button"
+                        className="z-share-close"
+                        onClick={() => setShowShareDrawer(false)}
+                        aria-label="Close share card"
+                      >
+                        <ZopliCloseIcon size={15} />
+                      </button>
+                    </div>
+                    <div className="z-share-mono">{shareText}</div>
+                    <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                      <button type="button" className="z-btn-orange" onClick={handleShare} style={{ padding: "9px 16px", fontSize: 13.5 }}>
+                        Copy / Share Card
+                      </button>
+                      {shareMsg && <span style={{ fontSize: 13, color: "#6ee7b7", fontWeight: 600 }}>{shareMsg}</span>}
+                    </div>
+                  </div>
+                )}
+
+                {/* Crisp Pura Vida / Pure Cycles Expandable Vendor Details Accordions */}
+                <div className="z-accordions">
+                  <div className="z-accordion-item">
+                    <button
+                      type="button"
+                      className="z-accordion-trigger"
+                      aria-expanded={openAccordion === "overview"}
+                      onClick={() => toggleAccordion("overview")}
+                    >
+                      <span>Product Details &amp; What’s Included</span>
+                      <ZopliPlusMinusIcon open={openAccordion === "overview"} />
+                    </button>
+                    {openAccordion === "overview" && (
+                      <div className="z-accordion-body">
+                        {drop.vendorDescription.map((para, idx) => (
+                          <p key={idx}>{para}</p>
+                        ))}
+                        <div className="z-box-list">
+                          <div className="z-box-list-head">
+                            <ZopliBoxIcon size={16} />
+                            <span>Included in the Box</span>
+                          </div>
+                          <ul>
+                            {drop.inTheBox.map((item) => (
+                              <li key={item}>{item}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="z-accordion-item">
+                    <button
+                      type="button"
+                      className="z-accordion-trigger"
+                      aria-expanded={openAccordion === "specs"}
+                      onClick={() => toggleAccordion("specs")}
+                    >
+                      <span>Official Specifications ({drop.brand})</span>
+                      <ZopliPlusMinusIcon open={openAccordion === "specs"} />
+                    </button>
+                    {openAccordion === "specs" && (
+                      <div className="z-accordion-body">
+                        <table className="z-spec-table">
+                          <tbody>
+                            {drop.vendorSpecs.map((spec) => (
+                              <tr key={spec.label}>
+                                <td>{spec.label}</td>
+                                <td>{spec.value}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="z-accordion-item">
+                    <button
+                      type="button"
+                      className="z-accordion-trigger"
+                      aria-expanded={openAccordion === "shipping"}
+                      onClick={() => toggleAccordion("shipping")}
+                    >
+                      <span>Shipping, Returns &amp; 24-Hour Rotation</span>
+                      <ZopliPlusMinusIcon open={openAccordion === "shipping"} />
+                    </button>
+                    {openAccordion === "shipping" && (
+                      <div className="z-accordion-body">
+                        <p>
+                          <strong>Direct Brand Fulfillment:</strong> Your order is processed and shipped directly by{" "}
+                          {drop.merchantName} with full manufacturer warranty coverage ({drop.merchantSaleNote}).
+                        </p>
+                        <p style={{ marginBottom: 0 }}>
+                          <strong>24-Hour Spotlight:</strong> Today’s ZOPLI feature rotates at Midnight EST. Prices and
+                          availability after midnight are controlled directly by the merchant.
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </article>
+          </>
+        )}
+      </div>
+
+      {/* PARTAKE-INSPIRED BOLD FLOWING MARQUEE BAND */}
+      <div className="z-marquee-band" aria-hidden="true">
+        <div className="z-marquee-track">
+          {[0, 1].map((dup) => (
+            <div className="z-marquee-group" key={dup}>
+              {MARQUEE_ITEMS.map((text) => (
+                <span className="z-marquee-item" key={`${dup}-${text}`}>
+                  <ZopliSparkIcon size={15} />
+                  <span>{text}</span>
+                </span>
+              ))}
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {unwrapped && (
+        <div className="z-container">
+          {/* CLEAN BELOW-THE-FOLD PRICE PROOF & 90-DAY HISTORY SECTION (Light, Airy & Interactive) */}
+          <section
+            ref={priceReveal.ref}
+            className={`z-price-proof-band z-reveal ${priceReveal.visible ? "is-visible" : ""}`}
+            aria-labelledby="price-proof-heading"
+          >
+            <div className="z-section-head">
+              <div>
+                <span className="z-eyebrow">Transparent Price Check</span>
+                <h2 id="price-proof-heading" className="z-section-title">
+                  90-Day Price History &amp; Retailer Comparison
+                </h2>
+              </div>
+              <span className="z-price-proof-pill">
+                <ZopliTrendDownIcon size={15} />
+                <span>{drop.priceBadge}</span>
+              </span>
+            </div>
+
+            <div className="z-price-proof-grid">
+              {/* Interactive Light-Surface 90-Day Chart */}
+              <div className="z-chart-card">
+                <div className="z-chart-meta">
+                  <div>
+                    <span className="z-chart-label">Selected Date ({activeHistPt.label})</span>
+                    <strong className="z-chart-price">${activeHistPt.price.toFixed(2)}</strong>
+                  </div>
+                  <div style={{ textAlign: "right" }}>
+                    <span className="z-chart-label">90-Day Typical</span>
+                    <strong className="z-chart-typical">${drop.typical90dPrice.toFixed(2)}</strong>
+                  </div>
+                </div>
+
+                <div className="z-chart-bars" role="img" aria-label="90-day price history chart">
+                  {drop.priceHistory90d.map((pt, idx) => {
+                    const heightPct = Math.max(22, Math.round((pt.price / maxHistPrice) * 100));
+                    const isToday = idx === drop.priceHistory90d.length - 1;
+                    const isSelected = idx === selectedBarIdx;
+                    return (
+                      <button
+                        type="button"
+                        key={pt.label}
+                        className="z-chart-col"
+                        onMouseEnter={() => setSelectedBarIdx(idx)}
+                        onClick={() => setSelectedBarIdx(idx)}
+                        aria-label={`${pt.label}: $${pt.price.toFixed(2)}`}
+                      >
+                        <span
+                          className={`z-chart-bar ${isToday ? "is-today" : ""} ${isSelected ? "is-selected" : ""}`}
+                          style={{ height: `${heightPct}%` }}
+                        />
+                        <span className="z-chart-tick">{isToday ? "Today" : pt.label.split(" ")[0]}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Clean Live Cross-Store Price Comparison + Restock Alert */}
+              <div className="z-retailer-card">
+                <div className="z-retailer-head">Live Retailer Comparison</div>
+                <div className="z-comp-list">
+                  {drop.landedComparisons.map((row) => (
+                    <div key={row.merchant} className={`z-comp-row ${row.isWinner ? "is-best" : ""}`}>
+                      <span>{row.merchant}</span>
+                      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                        <span className="z-mono-val">${row.landedTotal.toFixed(2)}</span>
+                        <span className="z-comp-tag">{row.status}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="z-restock-wrap">
+                  {state.waitlistJoined[drop.id] ? (
+                    <span className="z-ship-pill">Restock &amp; Similar-Drop Alert Active</span>
+                  ) : !showWaitlist ? (
+                    <button
+                      type="button"
+                      className="z-btn-ghost"
+                      onClick={() => setShowWaitlist(true)}
+                      style={{ width: "100%", justifyContent: "space-between" }}
+                    >
+                      <span>Want alerts for similar {drop.category} deals?</span>
+                      <ZopliArrowRightIcon size={15} />
+                    </button>
+                  ) : (
+                    <form onSubmit={handleWaitlistSubmit} style={{ display: "flex", gap: 8 }}>
+                      <input
+                        type="email"
+                        required
+                        value={waitlistEmail}
+                        onChange={(e) => setWaitlistEmail(e.target.value)}
+                        placeholder="you@example.com"
+                        className="z-input"
+                        style={{ padding: "9px 12px", fontSize: 13.5 }}
+                      />
+                      <button type="submit" className="z-btn-orange" style={{ padding: "9px 16px", fontSize: 13.5 }}>
+                        Alert Me
+                      </button>
+                    </form>
+                  )}
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <div
+            ref={emailReveal.ref}
+            className={`z-reveal ${emailReveal.visible ? "is-visible" : ""}`}
+          >
+            <EmailCapture subscribedEmail={state.memberEmail} onSubscribed={onSubscribed} navigate={navigate} />
+          </div>
+
+          {/* Mobile Sticky Bottom Buy Bar */}
+          <div className="z-mobile-bar">
+            <div>
+              <div className="z-mobile-price">${drop.currentPrice.toFixed(2)}</div>
+              <div className="z-mobile-save">-{Math.round(drop.discountVs90dPct)}% off typical</div>
+            </div>
+            <a
+              href={buyUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => onBuyClick(drop)}
+              className="z-btn-orange"
+              style={{ flex: 1, justifyContent: "center", textDecoration: "none", padding: "12px 16px" }}
+            >
+              <span>Buy It Now</span>
+              <ZopliArrowUpRightIcon size={16} />
+            </a>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

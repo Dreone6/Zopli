@@ -1,0 +1,245 @@
+"""Comprehensive pytest suite covering ZOPLI Engine, All Network Connectors,
+Commission Reconciler, Support Concierge Agent, and Operations MCP Server."""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+ENGINE_DIR = Path(__file__).resolve().parent.parent
+REPO_ROOT = ENGINE_DIR.parent
+for p in (ENGINE_DIR, REPO_ROOT):
+    if str(p) not in sys.path:
+        sys.path.insert(0, str(p))
+
+from connectors.awin import AwinFeedConnector
+from connectors.cj import CJAffiliateConnector
+from connectors.rakuten import RakutenConnector
+from connectors.reconcile_commissions import (
+    NormalizedTransaction,
+    build_subid_affiliate_url,
+    summarize_network_ledger,
+)
+from mcp.zopli_mcp_server import handle_rpc_request
+from models import CandidateDeal
+from ops_concierge import triage_inbound_inquiry
+from run_daily_pipeline import build_demo_candidates
+from scorer import evaluate_stage1_gate, load_config, rank_daily_shortlist, score_candidate
+from watchdog import evaluate_live_snapshot, extract_json_ld_offer, verify_affiliate_params
+
+
+def _base_good_deal(**overrides) -> CandidateDeal:
+    defaults = dict(
+        sku="TEST-SKU-1",
+        title="Verified High-Rating Hardgoods Item",
+        brand="TestBrand",
+        category="Smart Tech & Charging",
+        merchant_name="TestBrand Official",
+        affiliate_network="Impact",
+        product_url="https://example.com/item",
+        affiliate_url="https://example.com/item?aff_id=zopli123",
+        image_url="/images/powerbank.jpg",
+        current_price=99.00,
+        shipping_cost=0.0,
+        typical_90d_price=149.00,
+        list_msrp=179.00,
+        msrp_days_held_180d=12,
+        rating=4.7,
+        review_count=850,
+        commission_rate=0.10,
+        estimated_return_rate=0.04,
+        merchant_trust_score=0.95,
+        in_stock=True,
+    )
+    defaults.update(overrides)
+    return CandidateDeal(**defaults)
+
+
+def test_hard_gate_rejects_under_4_stars_even_with_huge_commission() -> None:
+    cfg = load_config()
+    deal = _base_good_deal(rating=3.9, review_count=5000, commission_rate=0.30)
+    gate = evaluate_stage1_gate(deal, cfg)
+    assert not gate.passed
+    assert any("below hard floor 4.0" in r for r in gate.rejection_reasons)
+
+
+def test_hard_gate_rejects_under_100_reviews() -> None:
+    cfg = load_config()
+    deal = _base_good_deal(rating=5.0, review_count=99)
+    gate = evaluate_stage1_gate(deal, cfg)
+    assert not gate.passed
+    assert any("below hard floor 100" in r for r in gate.rejection_reasons)
+
+
+def test_hard_gate_rejects_fake_msrp_weak_real_discount() -> None:
+    cfg = load_config()
+    deal = _base_good_deal(current_price=85.0, typical_90d_price=100.0, list_msrp=199.0)
+    assert deal.is_fake_msrp is True
+    gate = evaluate_stage1_gate(deal, cfg)
+    assert not gate.passed
+    assert any("discount vs 90d median" in r for r in gate.rejection_reasons)
+
+
+def test_hard_gate_blocks_restricted_commission_killing_coupons() -> None:
+    cfg = load_config()
+    deal = _base_good_deal(promo_code="SAVE25", coupon_type="Restricted")
+    gate = evaluate_stage1_gate(deal, cfg)
+    assert not gate.passed
+    assert any("Restricted coupon" in r for r in gate.rejection_reasons)
+
+
+def test_soft_category_penalty_never_hard_blocks_extraordinary_deal() -> None:
+    cfg = load_config()
+    deal = _base_good_deal(
+        category="Kitchen & Coffee",
+        current_price=160.0,
+        typical_90d_price=320.0,
+        rating=4.9,
+        review_count=2500,
+        search_momentum_score=90.0,
+        sales_rank_velocity_score=90.0,
+        attention_shareability_score=90.0,
+    )
+    no_penalty = score_candidate(deal, cfg, recent_categories=["EDC & Multi-Tools"])
+    with_penalty = score_candidate(deal, cfg, recent_categories=["Kitchen & Coffee"])
+    assert with_penalty.gate.passed is True
+    assert with_penalty.variety_penalty == 8.0
+    assert round(no_penalty.final_z_score - with_penalty.final_z_score, 2) == 8.0
+    assert no_penalty.base_z_score >= 90.0
+    assert with_penalty.final_z_score >= cfg["variety_guardrails"]["min_shortlist_score"]
+
+
+def test_demo_pipeline_filters_junk_and_ranks_top_3() -> None:
+    cfg = load_config()
+    result = rank_daily_shortlist(build_demo_candidates(), cfg=cfg, top_n=3)
+    assert result["rejection_receipt"]["scanned_total"] == 8
+    assert result["all_passed_count"] == 4
+    assert len(result["top_finalists"]) == 3
+    scores = [item["final_z_score"] for item in result["top_finalists"]]
+    assert scores == sorted(scores, reverse=True)
+
+
+def test_awin_cj_and_rakuten_parsers() -> None:
+    csv_sample = (
+        "id,title,brand,merchant_name,price,sale_price,rrp_price,availability,aw_deep_link,image_link\n"
+        "SKU-1,Staub 5.5Qt Cocotte,Staub,ZWILLING,329.99 USD,189.99 USD,399.99 USD,in_stock,https://awin1.com/pclick?a=1,https://img.test/1.jpg\n"
+    )
+    assert len(AwinFeedConnector().parse_google_feed_csv(csv_sample, category="Kitchen & Coffee")) == 1
+
+    cj_payload = {
+        "data": {
+            "shoppingProducts": {
+                "resultList": [
+                    {
+                        "id": "ZW-55",
+                        "title": "Staub Cocotte",
+                        "brand": "Staub",
+                        "advertiserName": "ZWILLING",
+                        "availability": "in_stock",
+                        "price": {"amount": "329.99", "currency": "USD"},
+                        "salePrice": {"amount": "189.99", "currency": "USD"},
+                        "imageLink": "https://img.test/staub.jpg",
+                        "link": "https://zwilling.com/staub",
+                        "linkCode": {"clickUrl": "https://dpbolvw.net/click-1"},
+                    }
+                ]
+            }
+        }
+    }
+    cj_deals = CJAffiliateConnector.parse_graphql_products(cj_payload, category="Kitchen & Coffee")
+    assert len(cj_deals) == 1 and cj_deals[0].affiliate_url == "https://dpbolvw.net/click-1"
+
+    rakuten_xml = """
+    <result><item>
+      <sku>BELL-CADDY</sku><productname>Bellroy Desk Caddy</productname><merchantname>Bellroy</merchantname>
+      <price>108.00</price><saleprice>74.00</saleprice><linkurl>https://click.linksynergy.com/1</linkurl>
+      <imageurl>https://img.test/bellroy.jpg</imageurl>
+    </item></result>
+    """
+    rk_deals = RakutenConnector.parse_xml_results(rakuten_xml, category="Workspace & Hobby")
+    assert len(rk_deals) == 1 and rk_deals[0].current_price == 74.0
+
+
+def test_subid_injection_and_commission_ledger_reconciliation() -> None:
+    assert "subId1=zpl_abc" in build_subid_affiliate_url("https://impact.test/go", "Impact", "zpl_abc")
+    assert "ctc=zpl_abc" in build_subid_affiliate_url("https://avant.test/go", "AvantLink", "zpl_abc")
+    assert "clickref=zpl_abc" in build_subid_affiliate_url("https://awin.test/go", "Awin", "zpl_abc")
+    # Amazon must never be mutated/cloaked
+    assert build_subid_affiliate_url("https://amazon.com/dp/B001", "Amazon", "zpl_abc") == "https://amazon.com/dp/B001"
+
+    txs = [
+        NormalizedTransaction("Impact", "TX1", "Anker", "anker-26k", "zpl_01", 200.0, 22.0, "approved", None, "2026-12-01"),
+        NormalizedTransaction("Impact", "TX2", "UGREEN", "ugreen-25k", "zpl_02", 95.0, 11.4, "reversed_return", "Returned", "2026-12-01"),
+        NormalizedTransaction("AvantLink", "TX3", "ALPAKA", "alpaka-sling", "zpl_01", 90.0, 7.2, "approved", None, "2026-12-01"),
+    ]
+    ledger = summarize_network_ledger(txs)
+    assert ledger["totals"]["gross_orders"] == 3
+    assert ledger["totals"]["returned_orders"] == 1
+    assert ledger["totals"]["cash_ready_usd"] == 22.0  # Impact >= $20 floor clears; AvantLink $7.2 < $50 waits
+    assert len(ledger["member_verified_purchases"]) == 2
+
+
+def test_ops_concierge_routes_returns_billing_watchdog_and_brands() -> None:
+    ret = triage_inbound_inquiry("buyer@test.com", "Return my UGREEN charger", "Need a refund on my order")
+    assert ret.category == "merchant_return_refund"
+    assert ret.merchant_return_url and "ugreen.com" in ret.merchant_return_url
+
+    bill = triage_inbound_inquiry("vip@test.com", "Cancel my Legacy membership", "Please stop my Stripe subscription")
+    assert bill.category == "legacy_billing_cancel"
+    assert "zopli.io/portal" in bill.ai_auto_reply
+
+    oos = triage_inbound_inquiry("reader@test.com", "Deal sold out", "The price changed and shows out of stock")
+    assert oos.category == "broken_deal_price_report"
+    assert oos.trigger_watchdog_recheck is True
+
+    brand = triage_inbound_inquiry("ceo@brand.com", "Brand partnership", "We want to offer an exclusive code via Shopify Collective")
+    assert brand.category == "brand_partnership_pitch"
+    assert brand.status == "needs_founder_review"
+
+
+def test_zopli_mcp_server_rpc_interface() -> None:
+    list_resp = handle_rpc_request({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
+    tool_names = [t["name"] for t in list_resp["result"]["tools"]]
+    assert "run_daily_discovery" in tool_names
+    assert "triage_support_ticket" in tool_names
+
+    eval_resp = handle_rpc_request(
+        {
+            "jsonrpc": "2.0",
+            "id": 2,
+            "method": "tools/call",
+            "params": {
+                "name": "evaluate_deal_candidate",
+                "arguments": {
+                    "title": "Test Junk Item",
+                    "brand": "BadCo",
+                    "category": "Smart Tech & Charging",
+                    "current_price": 40,
+                    "typical_90d_price": 80,
+                    "rating": 3.5,
+                    "review_count": 250,
+                },
+            },
+        }
+    )
+    assert eval_resp["result"]["isError"] is False
+    assert '"passed_gate": false' in eval_resp["result"]["content"][0]["text"]
+
+
+def test_watchdog_triggers_failover_on_price_spike_or_oos() -> None:
+    html = '<script type="application/ld+json">{"@type":"Product","offers":{"price":"109.99","availability":"https://schema.org/InStock"}}</script>'
+    price, in_stock = extract_json_ld_offer(html)
+    assert price == 109.99
+    assert in_stock is True
+
+    spike = evaluate_live_snapshot(
+        sku="UGREEN-25K",
+        url="https://www.ugreen.com/item?ref=zopli",
+        approved_price=94.99,
+        http_status=200,
+        observed_price=109.99,
+        in_stock=True,
+        required_affiliate_params=["ref"],
+    )
+    assert spike.ok is False and spike.trigger_failover is True
+    assert verify_affiliate_params("https://www.ugreen.com/item?ref=zopli", ["ref"]) is True

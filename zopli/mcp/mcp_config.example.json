@@ -1,0 +1,36 @@
+{
+  "mcpServers": {
+    "zopli-ops": {
+      "command": "python3",
+      "args": ["/home/antigravity/zopli/mcp/zopli_mcp_server.py"],
+      "env": {
+        "AVANTLINK_AFFILIATE_ID": "${AVANTLINK_AFFILIATE_ID}",
+        "AVANTLINK_WEBSITE_ID": "${AVANTLINK_WEBSITE_ID}",
+        "IMPACT_ACCOUNT_SID": "${IMPACT_ACCOUNT_SID}",
+        "IMPACT_AUTH_TOKEN": "${IMPACT_AUTH_TOKEN}",
+        "AWIN_API_TOKEN": "${AWIN_API_TOKEN}"
+      }
+    },
+    "stripe": {
+      "command": "npx",
+      "args": ["-y", "@stripe/mcp", "--tools=all"],
+      "env": {
+        "STRIPE_SECRET_KEY": "${STRIPE_SECRET_KEY}"
+      }
+    },
+    "supabase": {
+      "command": "npx",
+      "args": ["-y", "@supabase/mcp-server-supabase@latest", "--project-ref=${SUPABASE_PROJECT_REF}"],
+      "env": {
+        "SUPABASE_ACCESS_TOKEN": "${SUPABASE_ACCESS_TOKEN}"
+      }
+    },
+    "awin": {
+      "url": "https://mcp.awin.com/mcp",
+      "headers": {
+        "Authorization": "Bearer ${AWIN_API_TOKEN}"
+      },
+      "_note": "See https://help.awin.com/developers/docs/getting-access-to-awin-mcp.md after Awin publisher approval"
+    }
+  }
+}

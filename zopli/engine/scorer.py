@@ -1,0 +1,202 @@
+"""ZOPLI Two-Stage Daily Deal Scoring Engine.
+
+Stage 1: Non-negotiable Binary Quality Gate (rating >= 4.0, reviews >= 100,
+         discount vs. 90d street median >= 20%, in stock, no Restricted coupon,
+         no systemic defect flags). High commission can NEVER override Stage 1.
+
+Stage 2: 100-Point Composite Z_score balancing subscriber value & bottom-line EPV,
+         with a -8 pt soft consecutive-category penalty (never hard-blocking a >=90 gem).
+"""
+
+from __future__ import annotations
+
+import math
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+from models import CandidateDeal, GateResult, ScoredDeal
+
+
+def load_config(config_path: Path | None = None) -> dict[str, Any]:
+    path = config_path or Path(__file__).parent / "config.yaml"
+    with path.open("r", encoding="utf-8") as fh:
+        return yaml.safe_load(fh)
+
+
+def evaluate_stage1_gate(candidate: CandidateDeal, cfg: dict[str, Any]) -> GateResult:
+    """Run hard eligibility rules protecting ZOPLI subscribers from low-quality or fake deals."""
+    gate = cfg["quality_gate"]
+    reasons: list[str] = []
+
+    if candidate.rating < gate["min_rating"]:
+        reasons.append(f"Rating {candidate.rating:.1f} below hard floor {gate['min_rating']:.1f}")
+
+    if candidate.review_count < gate["min_review_count"]:
+        reasons.append(f"Reviews ({candidate.review_count}) below hard floor {gate['min_review_count']}")
+
+    if candidate.discount_vs_90d_pct < gate["min_discount_vs_90d_pct"]:
+        reasons.append(
+            f"Real discount vs 90d median ({candidate.discount_vs_90d_pct:.1f}%) below {gate['min_discount_vs_90d_pct']:.1f}%"
+        )
+
+    if gate["require_in_stock"] and not candidate.in_stock:
+        reasons.append("Product is currently out of stock or backordered")
+
+    if candidate.merchant_trust_score < gate["min_merchant_trust_score"]:
+        reasons.append(f"Merchant trust score ({candidate.merchant_trust_score:.2f}) below threshold")
+
+    if candidate.durability_defect_flag:
+        reasons.append(f"Systemic durability/defect flag: {candidate.defect_notes or 'flagged in owner reviews'}")
+
+    if gate["block_restricted_coupons"] and candidate.coupon_type.lower() == "restricted":
+        reasons.append("AvantLink/Network Restricted coupon voids publisher commission")
+
+    if candidate.estimated_return_rate > gate["max_estimated_return_rate"]:
+        reasons.append(
+            f"Estimated return rate ({candidate.estimated_return_rate*100:.1f}%) exceeds {gate['max_estimated_return_rate']*100:.1f}% cap"
+        )
+
+    if not (gate["min_price_usd"] <= candidate.landed_price <= gate["max_price_usd"]):
+        reasons.append(
+            f"Landed price (${candidate.landed_price:.2f}) outside target band (${gate['min_price_usd']:.0f}-${gate['max_price_usd']:.0f})"
+        )
+
+    return GateResult(passed=len(reasons) == 0, rejection_reasons=reasons)
+
+
+def compute_epv(candidate: CandidateDeal, cfg: dict[str, Any]) -> float:
+    """Calculate expected net affiliate earnings per qualified visitor (USD)."""
+    epv_cfg = cfg["epv_model"]
+    realization = (1.0 - epv_cfg["attribution_loss_rate"]) * (1.0 - candidate.estimated_return_rate)
+    return (
+        epv_cfg["estimated_outbound_ctr"]
+        * epv_cfg["estimated_merchant_cr"]
+        * candidate.current_price
+        * candidate.commission_rate
+        * realization
+    )
+
+
+def score_candidate(
+    candidate: CandidateDeal,
+    cfg: dict[str, Any],
+    recent_categories: list[str] | None = None,
+) -> ScoredDeal:
+    """Evaluate Stage 1 Gate and Stage 2 100-point Z_score with soft category diversity penalty."""
+    gate = evaluate_stage1_gate(candidate, cfg)
+    epv_usd = compute_epv(candidate, cfg)
+
+    if not gate.passed:
+        return ScoredDeal(
+            candidate=candidate,
+            gate=gate,
+            base_z_score=0.0,
+            variety_penalty=0.0,
+            final_z_score=0.0,
+            expected_epv_usd=epv_usd,
+            component_scores={},
+        )
+
+    weights = cfg["scoring_weights"]
+
+    # 1. Price Advantage (25%): 40%+ verified discount vs 90d median = 100 pts
+    v_price = min(100.0, max(0.0, candidate.discount_vs_90d_pct * 2.5))
+
+    # 2. Quality & Review Depth (20%): 4.0★ baseline (55 pts) -> 4.9★+ (90 pts) + up to 10 pts review-volume bonus
+    star_norm = min(1.0, max(0.0, (candidate.rating - 4.0) / 0.9))
+    volume_bonus = min(10.0, math.log10(max(100, candidate.review_count) / 100.0) * 6.5)
+    q_cred = min(100.0, 55.0 + (star_norm * 35.0) + volume_bonus)
+
+    # 3. Purchase Demand & Search Momentum (20%)
+    d_momentum = min(100.0, max(0.0, 0.5 * candidate.search_momentum_score + 0.5 * candidate.sales_rank_velocity_score))
+
+    # 4. Expected Affiliate Earnings per Visitor (15%): benchmark $0.30 EPV = 100 pts
+    e_epv = min(100.0, (epv_usd / cfg["epv_model"]["benchmark_epv_usd"]) * 100.0)
+
+    # 5. Attention, Usefulness & Shareability (10%)
+    s_viral = min(100.0, max(0.0, candidate.attention_shareability_score))
+
+    # 6. Return & Stock Safety (10%)
+    return_safety = max(0.0, 100.0 - (candidate.estimated_return_rate * 500.0))
+    r_safety = min(100.0, 0.5 * return_safety + 0.5 * candidate.stock_depth_score)
+
+    components = {
+        "price_advantage": v_price,
+        "quality_credibility": q_cred,
+        "demand_momentum": d_momentum,
+        "expected_epv": e_epv,
+        "attention_shareability": s_viral,
+        "return_stock_safety": r_safety,
+    }
+
+    base_z = (
+        weights["price_advantage"] * v_price
+        + weights["quality_credibility"] * q_cred
+        + weights["demand_momentum"] * d_momentum
+        + weights["expected_epv"] * e_epv
+        + weights["attention_shareability"] * s_viral
+        + weights["return_stock_safety"] * r_safety
+    )
+
+    # Soft Category Variety Penalty (never hard-blocks a >=90 score anomaly!)
+    variety_penalty = 0.0
+    history = recent_categories or []
+    if history and history[0] == candidate.category:
+        variety_penalty += float(cfg["variety_guardrails"]["consecutive_category_penalty"])
+    if history[:7].count(candidate.category) >= 2:
+        variety_penalty += float(cfg["variety_guardrails"]["twice_in_7_days_penalty"])
+
+    final_z = max(0.0, base_z - variety_penalty)
+
+    return ScoredDeal(
+        candidate=candidate,
+        gate=gate,
+        base_z_score=base_z,
+        variety_penalty=variety_penalty,
+        final_z_score=final_z,
+        expected_epv_usd=epv_usd,
+        component_scores=components,
+    )
+
+
+def rank_daily_shortlist(
+    candidates: list[CandidateDeal],
+    cfg: dict[str, Any] | None = None,
+    recent_categories: list[str] | None = None,
+    top_n: int = 3,
+) -> dict[str, Any]:
+    """Score all candidates, build the Transparency Rejection Receipt, and return Top N finalists."""
+    config = cfg or load_config()
+    scored = [score_candidate(c, config, recent_categories=recent_categories) for c in candidates]
+
+    passed = [s for s in scored if s.gate.passed]
+    rejected = [s for s in scored if not s.gate.passed]
+
+    passed.sort(key=lambda s: s.final_z_score, reverse=True)
+
+    # Aggregate rejection receipt counts for the public BS-Detector transparency strip
+    receipt_counts = {
+        "scanned_total": len(candidates),
+        "rejected_fake_or_weak_discount": 0,
+        "rejected_quality_or_reviews": 0,
+        "rejected_restricted_or_stock": 0,
+        "passed_hard_gate": len(passed),
+    }
+
+    for item in rejected:
+        joined = " | ".join(item.gate.rejection_reasons).lower()
+        if "rating" in joined or "reviews" in joined or "durability" in joined:
+            receipt_counts["rejected_quality_or_reviews"] += 1
+        elif "discount" in joined:
+            receipt_counts["rejected_fake_or_weak_discount"] += 1
+        else:
+            receipt_counts["rejected_restricted_or_stock"] += 1
+
+    return {
+        "rejection_receipt": receipt_counts,
+        "top_finalists": [s.to_summary_dict() for s in passed[:top_n]],
+        "all_passed_count": len(passed),
+        "rejected_sample": [s.to_summary_dict() for s in rejected[:10]],
+    }
