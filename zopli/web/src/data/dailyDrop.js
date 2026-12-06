@@ -5,118 +5,80 @@
  */
 
 export const TODAYS_DROP = {
-  id: "drop-001",
+  id: "drop-2026-12-06",
   dropNumber: 1,
-  dateLabel: "December 1, 2026",
+  dateLabel: "December 6, 2026",
   slug: "ugreen-nexode-25k-200w-smart-power-bank",
   category: "Smart Tech & Charging",
   brand: "UGREEN",
   title: "UGREEN Nexode 25,000mAh 200W Smart-Display Power Bank",
   subhead:
-    "200W multi-port USB-C PD 3.1 power bank with live TFT wattage display, 90Wh airline-compliant battery, and included 240W braided cable.",
+    "25,000mAh power bank with up to 140W from one USB-C port and a display for charging data.",
   image: "/images/powerbank.jpg",
-  imageAlt: "Matte graphite 25,000mAh 200W laptop power bank with smart wattage readout and braided orange USB-C cable",
+  imageAlt: "Illustrative power bank image; view the retailer listing for exact product photos",
 
   // Quality Proof (Hard Gate >= 4.0★ & 100+ verified reviews enforced by AI engine)
-  rating: 4.7,
-  reviewCount: 1840,
+  rating: null,
+  reviewCount: 59,
 
   // Verified Pricing & History
-  currentPrice: 94.99,
-  shippingLabel: "Free US Shipping",
-  typical90dPrice: 139.99,
-  listMsrp: 159.99,
-  msrpDaysHeld180d: 14,
-  discountVs90dPct: 32.1,
+  currentPrice: 84.99,
+  shippingLabel: "See retailer for shipping",
+  typical90dPrice: null,
+  listMsrp: 129.99,
+  msrpDaysHeld180d: null,
+  discountVs90dPct: 34.6,
   savingsAmount: 45.0,
-  priceBadge: "6-Month Low Verified",
-  zScore: 88.4,
+  priceBadge: "34% below retailer list",
+  zScore: null,
 
   // Merchant & Clean Buy-It-Now Routing
   merchantName: "UGREEN Official Store",
   merchantReturnsUrl: "https://www.ugreen.com/pages/return-policy",
-  affiliateNetwork: "Impact",
-  // Production CTA routes cleanly via /go/:slug (appends SubID + logs click); fallback direct URL included
-  outboundGoPath: "/go/ugreen-nexode-25k-200w-smart-power-bank",
-  directMerchantUrl: "https://www.ugreen.com/pages/affiliate",
+  affiliateNetwork: null,
+  // Direct product URL until an approved affiliate tracking link exists.
+  outboundGoPath: null,
+  directMerchantUrl: "https://us.ugreen.com/products/ugreen-nexode-power-bank-25000mah-200w-with-smart-digital-display",
   isAmazonMerchant: false,
-  promoCode: "NEXODE20",
-  merchantSaleType: "ongoing_clearance",
-  merchantSaleNote: "Verified Live at $94.99 · Free Shipping + 2-Year Manufacturer Warranty",
-  lastVerifiedLabel: "Verified live 12 min ago",
+  promoCode: null,
+  merchantSaleType: "retailer_listing",
+  merchantSaleNote: "Retailer price checked December 6, 2026. Confirm current price and terms at checkout.",
+  lastVerifiedLabel: "Retailer price checked Dec 6",
+  priceSourceUrl: "https://us.ugreen.com/products/ugreen-nexode-power-bank-25000mah-200w-with-smart-digital-display",
+  priceCheckedOn: "2026-12-06",
+  editorialPros: [
+    "140W output on the primary USB-C port can charge a compatible laptop while another device charges.",
+    "25,000mAh / 90Wh capacity and a screen showing live charging information suit travel and workdays.",
+    "UGREEN lists it at $84.99 against its $129.99 list price as checked December 6, 2026."
+  ],
+  editorialCons: [
+    "It weighs about 609g, so this is a bag-friendly power bank rather than a pocket charger.",
+    "The $84.99 price is a single retailer snapshot. We have not verified a 90-day low or a cross-store best price.",
+    "Zopli does not have an approved tracking link for this item yet, so a purchase through this link earns no Zopli commission."
+  ],
 
   // Vendor-Disclosed Product Description, Specs & In-the-Box (Customer-Facing)
   vendorDescription: [
-    "Designed by UGREEN for mobile workstations and multi-device travel, the Nexode 25,000mAh Power Bank delivers up to 200W of combined fast-charging output across dual USB-C PD 3.1 ports and one USB-A port. Port C1 supports up to 140W single-port delivery—fast enough to power a 16-inch MacBook Pro while Port C2 simultaneously charges a second laptop, tablet, or smartphone.",
-    "Its integrated smart TFT display shows real-time battery percentage, remaining runtime estimates, and live per-port wattage and voltage curves. Built with automotive-grade 21700 battery cells rated for 1,000+ cycles and Thermal Guard temperature monitoring, the 90Wh capacity clears FAA and TSA airline carry-on regulations without special approval."
+    "UGREEN describes this 25,000mAh / 90Wh model as a portable charger for laptops and smaller devices. Its primary USB-C port is rated up to 140W, and its screen displays charging information.",
+    "This feature is based on UGREEN's current product page. Price, availability, shipping, and product specifications should be confirmed with the retailer before purchase."
   ],
   vendorSpecs: [
-    { label: "Battery Capacity", value: "25,000mAh / 90Wh (TSA & FAA Carry-On Legal)" },
-    { label: "Max Combined Output", value: "200W (USB-C1 140W PD 3.1 + USB-C2 60W / 100W)" },
-    { label: "Ports", value: "2× USB-C (PD 3.1 / PPS) + 1× USB-A (22.5W)" },
-    { label: "Self-Recharge Speed", value: "Up to 65W USB-C Input (~2 hrs full recharge)" },
-    { label: "Dimensions & Weight", value: "6.1 × 2.1 × 1.9 in · 1.34 lbs (608g)" },
-    { label: "Manufacturer Warranty", value: "24-Month UGREEN Official Warranty" },
+    { label: "Battery Capacity", value: "25,000mAh / 90Wh" },
+    { label: "Primary USB-C Output", value: "Up to 140W" },
+    { label: "Ports", value: "2 USB-C ports and 1 USB-A port" },
+    { label: "Weight", value: "About 609g" },
+    { label: "Warranty", value: "UGREEN lists a 2-year warranty" },
   ],
   inTheBox: [
     "UGREEN Nexode 25,000mAh 200W Power Bank",
-    "240W Braided USB-C to USB-C Cable (1.6 ft)",
-    "Velvet Protective Travel Pouch",
-    "Quick Start & Safety Documentation",
+    "Confirm included accessories on the retailer product page",
   ],
 
   // 90-Day Street Price History Points
-  priceHistory90d: [
-    { label: "Sep 02", price: 149.99 },
-    { label: "Sep 14", price: 159.99 },
-    { label: "Sep 26", price: 139.99 },
-    { label: "Oct 08", price: 139.99 },
-    { label: "Oct 20", price: 129.99 },
-    { label: "Nov 01", price: 139.99 },
-    { label: "Nov 12", price: 134.99 },
-    { label: "Nov 22", price: 119.99 },
-    { label: "Today", price: 94.99 },
-  ],
+  priceHistory90d: [],
 
   // Compact Cross-Retailer Price Comparison
-  landedComparisons: [
-    {
-      merchant: "UGREEN Official",
-      itemPrice: 94.99,
-      shipping: 0,
-      code: "NEXODE20",
-      landedTotal: 94.99,
-      status: "Lowest Verified",
-      isWinner: true,
-    },
-    {
-      merchant: "Amazon US",
-      itemPrice: 129.99,
-      shipping: 0,
-      code: null,
-      landedTotal: 129.99,
-      status: "+$35.00 higher",
-      isWinner: false,
-    },
-    {
-      merchant: "B&H Photo Video",
-      itemPrice: 139.99,
-      shipping: 0,
-      code: null,
-      landedTotal: 139.99,
-      status: "+$45.00 higher",
-      isWinner: false,
-    },
-    {
-      merchant: "Best Buy",
-      itemPrice: 149.99,
-      shipping: 0,
-      code: null,
-      landedTotal: 149.99,
-      status: "+$55.00 higher",
-      isWinner: false,
-    },
-  ],
+  landedComparisons: [],
 
   // Internal-Only Audit Metrics (Shown ONLY in /admin, NEVER on public customer card)
   internalAuditReceipt: {
@@ -129,11 +91,7 @@ export const TODAYS_DROP = {
     estimatedCpsRate: "12.0%",
   },
 
-  initialVerdictCounts: {
-    cop: 284,
-    tempted: 62,
-    pass: 31,
-  },
+  initialVerdictCounts: { cop: 0, tempted: 0, pass: 0 },
 };
 
 export const BACKUP_FAILOVER_DROP = {
