@@ -28,9 +28,9 @@ const MARQUEE_ITEMS = [
   "One Day",
   "One Deal",
   "One Surprise",
-  "Highest Quality Available",
-  "Best Daily Deals",
-  "Rotates Midnight EST",
+  "Thoughtful Product Picks",
+  "Direct Retailer Links",
+  "Price Checked at Source",
 ];
 
 export default function TodayPage({
@@ -62,12 +62,15 @@ export default function TodayPage({
   const userVerdict = state.verdicts[drop.id] || null;
   const isSaved = state.savedQueue.some((i) => i.slug === drop.slug);
   const buyUrl = buildCleanBuyUrl(drop, state.memberSubId);
+  const hasPriceHistory = drop.priceHistory90d.length > 1 && drop.landedComparisons.length > 0;
+  const isTrackedLink = Boolean(drop.affiliateNetwork && drop.outboundGoPath);
+  const easternDateParts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit",
+  }).formatToParts(new Date());
+  const easternDate = ["year", "month", "day"].map((part) => easternDateParts.find((p) => p.type === part)?.value).join("-");
+  const priceIsFresh = easternDate === drop.priceCheckedOn;
 
-  const copCount = drop.initialVerdictCounts.cop + (userVerdict === "cop" ? 1 : 0);
-  const passCount = drop.initialVerdictCounts.pass + (userVerdict === "pass" ? 1 : 0);
-  const stealPct = Math.round((copCount / Math.max(1, copCount + passCount)) * 100);
-
-  const maxHistPrice = Math.max(...drop.priceHistory90d.map((p) => p.price));
+  const maxHistPrice = Math.max(1, ...drop.priceHistory90d.map((p) => p.price));
   const activeHistPt = drop.priceHistory90d[selectedBarIdx] || drop.priceHistory90d[drop.priceHistory90d.length - 1];
 
   const shareText = buildSpoilerFreeShareCard({
@@ -137,10 +140,11 @@ export default function TodayPage({
                   <div className="z-photo-badges">
                     <span className="z-pill-cat">{drop.category}</span>
                     <span className="z-pill-save">
-                      SAVE ${drop.savingsAmount.toFixed(0)} · {Math.round(drop.discountVs90dPct)}% OFF
+                      {priceIsFresh ? `${Math.round(drop.discountVs90dPct)}% BELOW RETAILER LIST` : "CHECK CURRENT PRICE"}
                     </span>
                   </div>
                   <img src={drop.image} alt={drop.imageAlt} className="z-photo-img" />
+                  <span className="z-image-note">Illustrative image. Exact product photos at retailer.</span>
                 </div>
 
                 {/* Pet Finn-inspired clean 3-pillar promise strip (Custom ZOPLI Icons) */}
@@ -155,15 +159,15 @@ export default function TodayPage({
                   <div className="z-promise-item">
                     <ZopliTagIcon size={19} />
                     <div>
-                      <strong>Verified Savings</strong>
-                      <span>Real 90-day price drop</span>
+                      <strong>Retailer Price</strong>
+                      <span>Checked at source</span>
                     </div>
                   </div>
                   <div className="z-promise-item">
                     <ZopliShieldIcon size={20} />
                     <div>
                       <strong>Direct Fulfillment</strong>
-                      <span>Brand warranty included</span>
+                      <span>Checkout at retailer</span>
                     </div>
                   </div>
                 </div>
@@ -182,7 +186,7 @@ export default function TodayPage({
                 <h1 className="z-hero-title">{drop.title}</h1>
 
                 {/* Clean Pura Vida / Pet Finn Rating Line */}
-                <div className="z-rating-row">
+                {drop.rating != null && <div className="z-rating-row">
                   <div className="z-stars" aria-label={`Rated ${drop.rating} out of 5`}>
                     {[1, 2, 3, 4, 5].map((n) => (
                       <ZopliStarIcon key={n} size={15} filled={n <= Math.round(drop.rating)} />
@@ -190,7 +194,7 @@ export default function TodayPage({
                   </div>
                   <span className="z-rating-score">{drop.rating.toFixed(1)}</span>
                   <span className="z-rating-count">({drop.reviewCount.toLocaleString()} customer reviews)</span>
-                </div>
+                </div>}
 
                 <p className="z-hero-sub">{drop.subhead}</p>
 
@@ -198,14 +202,14 @@ export default function TodayPage({
                 <div className="z-buy-panel">
                   <div className="z-price-row">
                     <div className="z-price-stack">
-                      <span className="z-price-big">${drop.currentPrice.toFixed(2)}</span>
-                      <span className="z-price-was">${drop.typical90dPrice.toFixed(2)}</span>
-                      <span className="z-price-badge-inline">{drop.priceBadge}</span>
+                      <span className="z-price-big">{priceIsFresh ? `$${drop.currentPrice.toFixed(2)}` : "See retailer"}</span>
+                      {priceIsFresh && <span className="z-price-was">${drop.listMsrp.toFixed(2)} retailer list</span>}
+                      <span className="z-price-badge-inline">{priceIsFresh ? drop.priceBadge : "Price may have changed"}</span>
                     </div>
-                    <button type="button" className="z-price-jump" onClick={scrollToPriceProof}>
+                    {hasPriceHistory && <button type="button" className="z-price-jump" onClick={scrollToPriceProof}>
                       <ZopliTrendDownIcon size={15} />
                       <span>90-day price history</span>
-                    </button>
+                    </button>}
                   </div>
 
                   <div className="z-ship-code-row">
@@ -231,15 +235,13 @@ export default function TodayPage({
                     onClick={() => onBuyClick(drop)}
                   >
                     <span>
-                      {drop.isAmazonMerchant
-                        ? `Buy It Now on Amazon — $${drop.currentPrice.toFixed(2)}`
-                        : `Buy It Now — $${drop.currentPrice.toFixed(2)}`}
+                      {`See product at ${drop.brand}`}
                     </span>
                     <ZopliArrowUpRightIcon size={19} />
                   </a>
 
                   <p className="z-ftc-micro">
-                    Sold &amp; shipped directly by <strong>{drop.merchantName}</strong> · Partner link
+                    Price checked {drop.dateLabel}. Confirm at retailer. {isTrackedLink ? "Affiliate link: Zopli may earn a commission." : "Direct retailer link; no affiliate commission."}
                   </p>
                 </div>
 
@@ -253,7 +255,7 @@ export default function TodayPage({
                       onClick={() => onVote("cop")}
                     >
                       <ZopliFlameIcon size={15} active={userVerdict === "cop"} />
-                      <span>Steal ({stealPct}%)</span>
+                      <span>Steal</span>
                     </button>
                     <button
                       type="button"
@@ -262,7 +264,7 @@ export default function TodayPage({
                       onClick={() => onVote("pass")}
                     >
                       <ZopliThumbDownIcon size={15} />
-                      <span>Pass ({100 - stealPct}%)</span>
+                      <span>Pass</span>
                     </button>
                     <button
                       type="button"
@@ -393,6 +395,24 @@ export default function TodayPage({
                 </div>
               </div>
             </article>
+            <section className="z-editorial-section" aria-label="Our take on this product">
+              <div className="z-editorial-heading">
+                <span className="z-eyebrow">The useful part</span>
+                <h2>Worth it for you?</h2>
+                <p>Our quick read of the retailer listing, including the reasons to pass.</p>
+              </div>
+              <div className="z-editorial-grid">
+                <div className="z-editorial-card z-editorial-pro">
+                  <h3>Why you might want it</h3>
+                  <ul>{drop.editorialPros.map((point) => <li key={point}>{point}</li>)}</ul>
+                </div>
+                <div className="z-editorial-card z-editorial-con">
+                  <h3>Why you might skip it</h3>
+                  <ul>{drop.editorialCons.map((point) => <li key={point}>{point}</li>)}</ul>
+                </div>
+              </div>
+              <p className="z-editorial-source">Source: <a href={drop.priceSourceUrl} target="_blank" rel="noopener noreferrer">UGREEN product listing</a>, checked {drop.dateLabel}. We have not verified historical or competing prices.</p>
+            </section>
           </>
         )}
       </div>
@@ -416,7 +436,7 @@ export default function TodayPage({
       {unwrapped && (
         <div className="z-container">
           {/* CLEAN BELOW-THE-FOLD PRICE PROOF & 90-DAY HISTORY SECTION (Light, Airy & Interactive) */}
-          <section
+          {hasPriceHistory && <section
             ref={priceReveal.ref}
             className={`z-price-proof-band z-reveal ${priceReveal.visible ? "is-visible" : ""}`}
             aria-labelledby="price-proof-heading"
@@ -520,7 +540,7 @@ export default function TodayPage({
                 </div>
               </div>
             </div>
-          </section>
+          </section>}
 
           <div
             ref={emailReveal.ref}
@@ -532,8 +552,8 @@ export default function TodayPage({
           {/* Mobile Sticky Bottom Buy Bar */}
           <div className="z-mobile-bar">
             <div>
-              <div className="z-mobile-price">${drop.currentPrice.toFixed(2)}</div>
-              <div className="z-mobile-save">-{Math.round(drop.discountVs90dPct)}% off typical</div>
+              <div className="z-mobile-price">{priceIsFresh ? `$${drop.currentPrice.toFixed(2)}` : "See retailer"}</div>
+              <div className="z-mobile-save">{priceIsFresh ? "Retailer price, checked today" : "Confirm current price"}</div>
             </div>
             <a
               href={buyUrl}
@@ -543,7 +563,7 @@ export default function TodayPage({
               className="z-btn-orange"
               style={{ flex: 1, justifyContent: "center", textDecoration: "none", padding: "12px 16px" }}
             >
-              <span>Buy It Now</span>
+              <span>See at {drop.brand}</span>
               <ZopliArrowUpRightIcon size={16} />
             </a>
           </div>
