@@ -16,7 +16,9 @@ export function buildSpoilerFreeShareCard({ dropNumber, discountPct, rating, ver
   return [
     `ZOPLI DROP #${String(dropNumber).padStart(3, "0")}`,
     `${meta.bar}  ${meta.label}`,
-    `Today's Savings: ${Math.round(discountPct)}% off typical | Rated ${rating.toFixed(1)}/5`,
+    rating != null
+      ? `Retailer list comparison: ${Math.round(discountPct)}% lower | Rated ${rating.toFixed(1)}/5`
+      : `Retailer list comparison: ${Math.round(discountPct)}% lower (price may change)`,
     `Daily Streak: ${streakDays} day${streakDays === 1 ? "" : "s"}`,
     `Unwrap today's surprise before midnight -> ${siteUrl}`,
   ].join("\n");
