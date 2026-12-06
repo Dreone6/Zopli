@@ -47,21 +47,21 @@ export default function UnwrapWrapper({ drop, onUnwrap, onEnableInstantOpen }) {
                 <ZopliTagIcon size={18} />
               </div>
               <span className="z-clue-value">-{Math.round(drop.discountVs90dPct)}%</span>
-              <span className="z-clue-label">Below Typical Price</span>
+              <span className="z-clue-label">Below retailer list</span>
             </div>
             <div className="z-clue-cell">
               <div className="z-clue-icon">
                 <ZopliStarIcon size={17} />
               </div>
-              <span className="z-clue-value">{drop.rating.toFixed(1)}</span>
-              <span className="z-clue-label">{drop.reviewCount.toLocaleString()} Reviews</span>
+              <span className="z-clue-value">{drop.rating != null ? drop.rating.toFixed(1) : "200W"}</span>
+              <span className="z-clue-label">{drop.rating != null ? `${drop.reviewCount.toLocaleString()} Reviews` : "Rated output"}</span>
             </div>
             <div className="z-clue-cell">
               <div className="z-clue-icon">
                 <ZopliBoxIcon size={18} />
               </div>
-              <span className="z-clue-value">{drop.shippingLabel.split(" ")[0]}</span>
-              <span className="z-clue-label">US Shipping</span>
+              <span className="z-clue-value">Brand</span>
+              <span className="z-clue-label">Retailer checkout</span>
             </div>
           </div>
 
