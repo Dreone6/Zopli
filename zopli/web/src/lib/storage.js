@@ -163,7 +163,7 @@ export function logBuyItNowClick(state, drop) {
     merchantName: drop.merchantName,
     price: drop.currentPrice,
     typical90d: drop.typical90dPrice,
-    savings: Math.max(0, Number((drop.typical90dPrice - drop.currentPrice).toFixed(2))),
+    savings: Math.max(0, Number(((drop.typical90dPrice ?? drop.listMsrp ?? drop.currentPrice) - drop.currentPrice).toFixed(2))),
     status: existingIdx >= 0 ? state.shoppingActivity[existingIdx].status : "clicked",
     subId: state.memberSubId,
     clickedAt: new Date().toLocaleString(),
@@ -212,10 +212,19 @@ export function markActivityPurchased(state, slug) {
 }
 
 export function buildCleanBuyUrl(drop, memberSubId) {
-  if (!import.meta.env.DEV) return "/api/preview-unavailable";
-  if (drop.isAmazonMerchant) {
-    return drop.directMerchantUrl;
+  // Until the publisher has an approved tracking link, send shoppers to the
+  // actual product page. Never send a purchase button to a network signup page.
+  if (!drop.outboundGoPath || !drop.affiliateNetwork) {
+    try {
+      const destination = new URL(drop.directMerchantUrl);
+      return destination.protocol === "https:" && destination.pathname.startsWith("/products/")
+        ? destination.toString()
+        : "#";
+    } catch {
+      return "#";
+    }
   }
+  if (drop.isAmazonMerchant) return drop.directMerchantUrl;
   const isLocalDev =
     typeof window !== "undefined" &&
     (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1");
