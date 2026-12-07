@@ -240,6 +240,10 @@ export default function TodayPage({
                     <ZopliArrowUpRightIcon size={19} />
                   </a>
 
+                  <p className="z-guest-note" id="guest-checkout-note">
+                    Guest checkout. No Zopli account needed; you buy directly from {drop.brand}.
+                  </p>
+
                   <p className="z-ftc-micro">
                     Price checked {drop.dateLabel}. Confirm at retailer. {isTrackedLink ? "Affiliate link: Zopli may earn a commission." : "Direct retailer link; no affiliate commission."}
                   </p>

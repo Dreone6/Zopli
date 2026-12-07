@@ -21,6 +21,7 @@ export default function MemberPortalPage({
   onRemoveSaved,
   onMarkBought,
   onSimulateLegacyUpgrade,
+  membershipGate,
   navigate,
 }) {
   const [tab, setTab] = useState("saved");
@@ -32,6 +33,8 @@ export default function MemberPortalPage({
   const [busyStripe, setBusyStripe] = useState(false);
 
   const plan = FOUNDER_PREVIEW_DATA.foundingLegacyPlan;
+  const gate = membershipGate || { unlocked: false, confirmed: null, unlockAt: 500, remaining: null, progressPct: 0 };
+  const isPaidMember = state.memberTier === "founding_legacy";
   const totalSavedUsd = state.shoppingActivity
     .filter((a) => a.status === "verified_purchase" || a.status === "manual_bought")
     .reduce((sum, a) => sum + (a.savings || 0), 0);
@@ -84,13 +87,11 @@ export default function MemberPortalPage({
       interval: billingInterval,
     });
     setBusyStripe(false);
-    if (!result.redirected) {
+    if (result.redirected) return;
+    if (!result.locked && import.meta.env.DEV) {
       onSimulateLegacyUpgrade(billingInterval === "monthly" ? "monthly_499" : "annual_39");
-      setStripeNotice(
-        result.message ||
-          "Preview Legacy Mode activated! Once Stripe keys are added in Vercel, this opens live Stripe Checkout."
-      );
     }
+    setStripeNotice(result.message || "Checkout is not available right now.");
   }
 
   async function handleStripeBillingPortal() {
@@ -234,7 +235,7 @@ export default function MemberPortalPage({
         </button>
         <button type="button" className={`z-tab-pill ${tab === "legacy" ? "is-active" : ""}`} onClick={() => setTab("legacy")}>
           <ZopliCrownIcon size={14} />
-          <span>Tier &amp; Stripe Billing</span>
+          <span>Membership</span>
         </button>
       </div>
 
@@ -409,7 +410,38 @@ export default function MemberPortalPage({
         </section>
       )}
 
-      {tab === "legacy" && (
+      {tab === "legacy" && !gate.unlocked && !isPaidMember && (
+        <section className="z-section" style={{ marginTop: 0 }} aria-labelledby="membership-locked-title">
+          <span className="z-eyebrow">Membership · Opening Soon</span>
+          <h2 id="membership-locked-title" className="z-section-title">
+            Membership opens at {gate.unlockAt.toLocaleString()} subscribers
+          </h2>
+          <p className="z-hero-sub" style={{ marginTop: 6 }}>
+            Shopping is free and needs no account. Paid membership unlocks once {gate.unlockAt.toLocaleString()} readers
+            have confirmed their email.
+          </p>
+          <div
+            className="z-gate-meter"
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={gate.unlockAt}
+            aria-valuenow={gate.confirmed ?? 0}
+            aria-label="Confirmed subscribers toward membership launch"
+          >
+            <div className="z-gate-meter-fill" style={{ width: `${gate.progressPct}%` }} />
+          </div>
+          <p className="z-gate-meter-label">
+            {gate.confirmed === null
+              ? "Subscriber count unavailable right now."
+              : `${gate.confirmed.toLocaleString()} of ${gate.unlockAt.toLocaleString()} confirmed · ${gate.remaining.toLocaleString()} to go`}
+          </p>
+          {!state.memberEmail && (
+            <p className="z-gate-meter-label">Sign in above with your email to confirm it and count toward the launch.</p>
+          )}
+        </section>
+      )}
+
+      {tab === "legacy" && (gate.unlocked || isPaidMember) && (
         <section className="z-section" style={{ marginTop: 0 }}>
           <div className="z-section-head">
             <div>

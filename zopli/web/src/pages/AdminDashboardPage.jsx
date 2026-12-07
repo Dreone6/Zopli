@@ -20,8 +20,11 @@ export default function AdminDashboardPage({
   onToggleFailover,
   onResetUnwrap,
   outboundClicksLive,
+  membershipGate,
   navigate,
 }) {
+  const gate = membershipGate || { unlocked: false, confirmed: null, unlockAt: 500, remaining: null };
+  const confirmedLabel = gate.confirmed === null ? "—" : gate.confirmed.toLocaleString();
   const requiredPin = import.meta.env.VITE_ADMIN_PASSCODE || "";
   const [unlocked, setUnlocked] = useState(!requiredPin);
   const [pinInput, setPinInput] = useState("");
@@ -382,10 +385,12 @@ export default function AdminDashboardPage({
           </span>
         </div>
         <div className="z-kpi-card">
-          <span className="z-kpi-label">Subscribers &amp; Legacy MRR</span>
-          <span className="z-kpi-value">{k.freeSubscribers}</span>
+          <span className="z-kpi-label">Confirmed Subscribers</span>
+          <span className="z-kpi-value">{confirmedLabel}</span>
           <span className="z-kpi-sub">
-            {k.paidLegacyMembers} Legacy Paid (${k.legacyMrrUsd}/mo MRR)
+            {gate.unlocked
+              ? "Membership open"
+              : `Membership locked · opens at ${gate.unlockAt.toLocaleString()}${gate.remaining === null ? "" : ` (${gate.remaining.toLocaleString()} to go)`}`}
           </span>
         </div>
       </div>
@@ -699,7 +704,7 @@ export default function AdminDashboardPage({
           <div className="z-vendor-grid">
             <div>
               <h3 style={{ fontSize: 15.5, margin: "0 0 8px" }}>
-                Tomorrow’s Toss-Up Gate ({FOUNDER_PREVIEW_DATA.currentSubscribers} / 500 Subs)
+                Tomorrow’s Toss-Up Gate ({confirmedLabel} / {gate.unlockAt.toLocaleString()} Subs)
               </h3>
               <p style={{ fontSize: 14, color: "var(--z-ink-secondary)", margin: "0 0 10px" }}>
                 Hidden from public visitors until 500 subscribers. Top 3 vetted finalists ready in Supabase{" "}
