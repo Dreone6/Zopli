@@ -49,7 +49,7 @@ create or replace function public.subscribers_before_insert()
 returns trigger
 language plpgsql
 security definer
-set search_path = public, auth
+set search_path = public, auth, extensions
 as $$
 begin
   new.email := lower(trim(new.email));
@@ -73,7 +73,7 @@ create or replace function public.confirm_subscriber_from_auth()
 returns trigger
 language plpgsql
 security definer
-set search_path = public
+set search_path = public, extensions
 as $$
 begin
   if new.email is not null and new.email_confirmed_at is not null then
@@ -210,3 +210,13 @@ drop trigger if exists subscribers_tier_gate on public.subscribers;
 create trigger subscribers_tier_gate
   before insert or update of tier on public.subscribers
   for each row execute function public.enforce_membership_gate();
+
+-- ----------------------------------------------------------------------------
+-- 5. Trigger functions are not part of the public API
+-- (Supabase grants EXECUTE on new functions to anon and authenticated.)
+-- membership_gate() stays callable on purpose: the site reads it.
+-- ----------------------------------------------------------------------------
+revoke execute on function public.subscribers_before_insert() from public, anon, authenticated;
+revoke execute on function public.confirm_subscriber_from_auth() from public, anon, authenticated;
+revoke execute on function public.latch_membership_unlock() from public, anon, authenticated;
+revoke execute on function public.enforce_membership_gate() from public, anon, authenticated;
