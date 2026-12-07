@@ -2,11 +2,45 @@
  * Vercel Serverless Function: Create Stripe Checkout Session for Founding Legacy Membership
  * Route: POST /api/stripe/create-checkout
  * Body: { email: string, interval: "annual" | "monthly" }
+ *
+ * Membership stays locked until Supabase reports enough confirmed subscribers
+ * (public.membership_gate(), default 500). Fails closed: if the gate cannot be
+ * read, checkout is refused.
  */
+
+async function readMembershipGate() {
+  const supabaseUrl = process.env.SUPABASE_URL;
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!supabaseUrl || !serviceKey) return null;
+  try {
+    const resp = await fetch(`${supabaseUrl}/rest/v1/rpc/membership_gate`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        apikey: serviceKey,
+        Authorization: `Bearer ${serviceKey}`,
+      },
+      body: "{}",
+    });
+    return resp.ok ? await resp.json() : null;
+  } catch {
+    return null;
+  }
+}
 
 export default async function handler(req, res) {
   if (req.method !== "POST") {
     return res.status(405).json({ error: "Method not allowed" });
+  }
+
+  const gate = await readMembershipGate();
+  if (!gate || gate.unlocked !== true) {
+    return res.status(403).json({
+      locked: true,
+      confirmed_subscribers: gate?.confirmed_subscribers ?? null,
+      unlock_at: gate?.unlock_at ?? 500,
+      message: `Membership opens once Zopli reaches ${gate?.unlock_at ?? 500} confirmed subscribers.`,
+    });
   }
 
   try {

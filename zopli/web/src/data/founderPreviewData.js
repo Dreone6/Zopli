@@ -4,7 +4,6 @@
  */
 
 export const FOUNDER_PREVIEW_DATA = {
-  currentSubscribers: 342,
   tossUpUnlockGoal: 500,
   legacyLaunchGoal: 1000,
 

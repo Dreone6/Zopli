@@ -9,6 +9,7 @@ import AdminDashboardPage from "./pages/AdminDashboardPage";
 import { BACKUP_FAILOVER_DROP, TODAYS_DROP } from "./data/dailyDrop";
 import { findArchiveReviewBySlug } from "./data/archiveReviews";
 import { supabase } from "./lib/supabase";
+import { fetchMembershipGate, interpretMembershipGate } from "./lib/membershipGate";
 import {
   isUnwrappedToday,
   loadZopliState,
@@ -78,6 +79,8 @@ export default function App() {
   const [path, setPath] = useState(resolveCurrentRoute);
   const [state, setState] = useState(loadZopliState);
   const [failoverActive, setFailoverActive] = useState(false);
+  // Paid membership is locked (fail closed) until Supabase reports it open.
+  const [membershipGate, setMembershipGate] = useState(() => interpretMembershipGate(null));
 
   const activeDrop = failoverActive ? BACKUP_FAILOVER_DROP : TODAYS_DROP;
   const unwrapped = isUnwrappedToday(state);
@@ -112,6 +115,16 @@ export default function App() {
     return () => {
       window.removeEventListener("popstate", syncRoute);
       window.removeEventListener("hashchange", syncRoute);
+    };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchMembershipGate().then((gate) => {
+      if (!cancelled) setMembershipGate(gate);
+    });
+    return () => {
+      cancelled = true;
     };
   }, []);
 
@@ -201,7 +214,10 @@ export default function App() {
     setState((prev) => signOutLocalMember(prev));
   }
 
+  // Local development only: lets the portal preview a paid member without Stripe.
+  // Never grants a tier in a deployed build.
   function handleSimulateLegacyUpgrade(interval) {
+    if (!import.meta.env.DEV) return;
     setState((prev) =>
       saveZopliState({
         ...prev,
@@ -230,6 +246,7 @@ export default function App() {
         onToggleFailover={() => setFailoverActive((v) => !v)}
         onResetUnwrap={handleResetUnwrap}
         outboundClicksLive={state.outboundClickCount || 0}
+        membershipGate={membershipGate}
         navigate={navigate}
       />
     );
@@ -242,6 +259,7 @@ export default function App() {
         onRemoveSaved={handleSaveQueue}
         onMarkBought={handleMarkBought}
         onSimulateLegacyUpgrade={handleSimulateLegacyUpgrade}
+        membershipGate={membershipGate}
         navigate={navigate}
       />
     );

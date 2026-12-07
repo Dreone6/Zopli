@@ -4,9 +4,41 @@
  * Body: { email: string, interval: "annual" | "monthly" }
  *
  * Uses native Cloudflare Workers fetch against Stripe REST API (zero Node SDK bloat).
+ * Membership stays locked until public.membership_gate() reports it open. Fails closed.
  */
 
+async function readMembershipGate(env) {
+  if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) return null;
+  try {
+    const resp = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/membership_gate`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        apikey: env.SUPABASE_SERVICE_ROLE_KEY,
+        Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
+      },
+      body: "{}",
+    });
+    return resp.ok ? await resp.json() : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function onRequestPost({ request, env }) {
+  const gate = await readMembershipGate(env);
+  if (!gate || gate.unlocked !== true) {
+    return Response.json(
+      {
+        locked: true,
+        confirmed_subscribers: gate?.confirmed_subscribers ?? null,
+        unlock_at: gate?.unlock_at ?? 500,
+        message: `Membership opens once Zopli reaches ${gate?.unlock_at ?? 500} confirmed subscribers.`,
+      },
+      { status: 403 }
+    );
+  }
+
   try {
     const body = await request.json();
     const email = (body.email || "").trim().toLowerCase();

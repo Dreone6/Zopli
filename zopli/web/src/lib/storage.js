@@ -302,6 +302,14 @@ export async function startStripeLegacyCheckout({ email, interval = "annual" }) 
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email, interval }),
     });
+    if (resp.status === 403) {
+      const data = await resp.json().catch(() => ({}));
+      return {
+        redirected: false,
+        locked: true,
+        message: data.message || "Membership is not open yet.",
+      };
+    }
     if (resp.ok) {
       const data = await resp.json();
       if (data.url) {

@@ -2234,3 +2234,35 @@ a {
   line-height: 1.7;
   color: var(--z-ink-secondary);
 }
+
+/* Guest checkout note under the buy button */
+.z-guest-note {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--z-ink-secondary);
+  text-align: center;
+  margin: 10px 0 0;
+}
+
+/* Membership launch meter (locked until the subscriber goal) */
+.z-gate-meter {
+  height: 10px;
+  margin: 18px 0 8px;
+  border-radius: 999px;
+  background: var(--z-surface-muted);
+  border: 1px solid var(--z-border);
+  overflow: hidden;
+}
+
+.z-gate-meter-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--z-orange);
+  transition: width 0.6s ease;
+}
+
+.z-gate-meter-label {
+  font-size: 14px;
+  color: var(--z-ink-secondary);
+  margin: 4px 0 0;
+}
