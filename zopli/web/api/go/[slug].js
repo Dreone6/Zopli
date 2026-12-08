@@ -1,4 +1,92 @@
+/**
+ * Tracked outbound redirect: GET /go/:slug?sub=zpl_xxx (rewritten to /api/go/[slug]).
+ *
+ * Looks up the published drop in Supabase (the public read policy only exposes
+ * drops dated today or earlier), adds the network's sub-ID parameter, logs the
+ * click, and returns a 302 to the merchant. Amazon links are never routed
+ * through here; the site links to Amazon directly.
+ */
+
+const SUB_ID_PARAM = [
+  ["impact", "subId1"],
+  ["avantlink", "ctc"],
+  ["awin", "clickref"],
+  ["cj", "sid"],
+  ["rakuten", "u1"],
+];
+
+function appendSubId(baseUrl, network, subId) {
+  const target = new URL(baseUrl);
+  if (!subId) return target.toString();
+  const net = (network || "").toLowerCase();
+  const match = SUB_ID_PARAM.find(([name]) => net.includes(name));
+  target.searchParams.set(match ? match[1] : "subid", subId);
+  return target.toString();
+}
+
+function goHome(res) {
+  res.setHeader("Location", "/");
+  return res.status(302).end();
+}
+
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
-  return res.status(503).json({error: "Integration disabled pending verification"});
+  res.setHeader("X-Robots-Tag", "noindex, nofollow");
+
+  const slugRaw = Array.isArray(req.query.slug) ? req.query.slug[0] : req.query.slug;
+  const subRaw = Array.isArray(req.query.sub) ? req.query.sub[0] : req.query.sub;
+  const slug = typeof slugRaw === "string" && /^[a-z0-9-]{1,120}$/.test(slugRaw) ? slugRaw : null;
+  const subId = typeof subRaw === "string" && /^zpl_[a-z0-9]{4,32}$/i.test(subRaw) ? subRaw : null;
+
+  const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
+  const anonKey = process.env.VITE_SUPABASE_ANON_KEY;
+  if (!slug || !supabaseUrl || !anonKey) return goHome(res);
+
+  const headers = { apikey: anonKey, Authorization: `Bearer ${anonKey}` };
+
+  let drop = null;
+  try {
+    const lookup = await fetch(
+      `${supabaseUrl}/rest/v1/daily_drops?slug=eq.${encodeURIComponent(slug)}` +
+        "&select=id,affiliate_url,affiliate_network,merchant_name&limit=1",
+      { headers }
+    );
+    if (lookup.ok) {
+      const rows = await lookup.json();
+      drop = rows[0] || null;
+    }
+  } catch {
+    drop = null;
+  }
+
+  if (!drop || !drop.affiliate_url) return goHome(res);
+
+  let finalUrl;
+  try {
+    const parsed = new URL(drop.affiliate_url);
+    if (parsed.protocol !== "https:" || /(^|\.)amazon\./i.test(parsed.hostname)) return goHome(res);
+    finalUrl = appendSubId(drop.affiliate_url, drop.affiliate_network, subId);
+  } catch {
+    return goHome(res);
+  }
+
+  try {
+    await fetch(`${supabaseUrl}/rest/v1/outbound_clicks`, {
+      method: "POST",
+      headers: { ...headers, "Content-Type": "application/json", Prefer: "return=minimal" },
+      body: JSON.stringify({
+        drop_id: drop.id,
+        drop_slug: slug,
+        merchant_name: drop.merchant_name,
+        affiliate_network: drop.affiliate_network,
+        member_sub_id: subId,
+        cta_slot: "buy_it_now",
+      }),
+    });
+  } catch {
+    // Never block the shopper if logging fails.
+  }
+
+  res.setHeader("Location", finalUrl);
+  return res.status(302).end();
 }

@@ -10,6 +10,8 @@ import { BACKUP_FAILOVER_DROP, TODAYS_DROP } from "./data/dailyDrop";
 import { findArchiveReviewBySlug } from "./data/archiveReviews";
 import { supabase } from "./lib/supabase";
 import { fetchMembershipGate, interpretMembershipGate } from "./lib/membershipGate";
+import { fetchTodaysDrop } from "./lib/dailyDropSource";
+import DailyApprovalPanel from "./components/DailyApprovalPanel";
 import {
   isUnwrappedToday,
   loadZopliState,
@@ -82,7 +84,10 @@ export default function App() {
   // Paid membership is locked (fail closed) until Supabase reports it open.
   const [membershipGate, setMembershipGate] = useState(() => interpretMembershipGate(null));
 
-  const activeDrop = failoverActive ? BACKUP_FAILOVER_DROP : TODAYS_DROP;
+  // Today's drop comes from Supabase; the bundled drop is only a fallback.
+  const [liveDrop, setLiveDrop] = useState(null);
+
+  const activeDrop = failoverActive ? BACKUP_FAILOVER_DROP : liveDrop || TODAYS_DROP;
   const unwrapped = isUnwrappedToday(state);
 
   const navigate = useCallback((nextRaw) => {
@@ -115,6 +120,16 @@ export default function App() {
     return () => {
       window.removeEventListener("popstate", syncRoute);
       window.removeEventListener("hashchange", syncRoute);
+    };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchTodaysDrop().then((drop) => {
+      if (!cancelled && drop) setLiveDrop(drop);
+    });
+    return () => {
+      cancelled = true;
     };
   }, []);
 
@@ -237,7 +252,11 @@ export default function App() {
   }
 
   let view = null;
-  if ((path === "/admin" || path === "/portal") && !import.meta.env.DEV) {
+  if (path === "/admin" && !import.meta.env.DEV) {
+    // Production founder view: only the daily approval queue, protected by
+    // Supabase sign-in plus the admin email list checked inside the database.
+    view = <DailyApprovalPanel membershipGate={membershipGate} />;
+  } else if (path === "/portal" && !import.meta.env.DEV) {
     view = <section className="z-container"><h1>Coming soon</h1><p>Member and founder access are disabled in this preview.</p><button className="z-btn-orange" onClick={() => navigate("/")}>Back to today’s preview</button></section>;
   } else if (path === "/admin") {
     view = (
