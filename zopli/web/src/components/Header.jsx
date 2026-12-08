@@ -86,6 +86,7 @@ export default function Header({
               <ZopliBookIcon size={15} />
               <span>Archive</span>
             </button>
+            {import.meta.env.DEV && (
             <button
               type="button"
               id="nav-portal"
@@ -96,6 +97,7 @@ export default function Header({
               <span>{memberTier === "founding_legacy" ? "Legacy" : "Portal"}</span>
               {savedCount > 0 && <span className="z-nav-count">{savedCount}</span>}
             </button>
+            )}
             {(import.meta.env.DEV || isAdmin) && (
               <button
                 type="button"

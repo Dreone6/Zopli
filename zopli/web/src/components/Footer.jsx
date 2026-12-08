@@ -4,7 +4,7 @@ import { ZopliCloseIcon } from "./ZopliIcons";
 const COMPLIANCE_DOCS = {
   disclosure: {
     title: "Editorial & Partner Disclosure",
-    body: "ZOPLI curates one daily product offer from authorized merchants and brand stores. Purchases are completed and fulfilled directly by the featured merchant. Some outbound links may be partner links that help support our daily curation at no additional cost to you.",
+    body: "ZOPLI curates one daily product offer from authorized merchants and brand stores. Purchases are completed and fulfilled directly by the featured merchant. Some outbound links are affiliate links: Zopli may earn a commission when you buy through them, at no additional cost to you, and it never affects which product we feature. As an Amazon Associate, Zopli earns from qualifying purchases.",
   },
   privacy: {
     title: "Privacy Policy",
@@ -41,9 +41,11 @@ export default function Footer({ navigate }) {
             <button type="button" className="z-footer-link" onClick={() => navigate("/archive")}>
               Past Drops Archive
             </button>
-            <button type="button" className="z-footer-link" onClick={() => navigate("/portal")}>
-              Member Portal
-            </button>
+            {import.meta.env.DEV && (
+              <button type="button" className="z-footer-link" onClick={() => navigate("/portal")}>
+                Member Portal
+              </button>
+            )}
           </div>
 
           <div className="z-footer-col">
@@ -51,14 +53,16 @@ export default function Footer({ navigate }) {
             <a className="z-footer-link" href="mailto:support@zopli.io">
               support@zopli.io
             </a>
-            <button
-              type="button"
-              id="footer-admin-link"
-              className="z-footer-link"
-              onClick={() => navigate("/admin")}
-            >
-              Founder Ops
-            </button>
+            {import.meta.env.DEV && (
+              <button
+                type="button"
+                id="footer-admin-link"
+                className="z-footer-link"
+                onClick={() => navigate("/admin")}
+              >
+                Founder Ops
+              </button>
+            )}
           </div>
         </div>
 
