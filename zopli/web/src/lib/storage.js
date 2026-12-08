@@ -212,6 +212,15 @@ export function markActivityPurchased(state, slug) {
 }
 
 export function buildCleanBuyUrl(drop, memberSubId) {
+  // Amazon links are never cloaked: send shoppers straight to Amazon (tag already applied).
+  if (drop.isAmazonMerchant) {
+    try {
+      const destination = new URL(drop.directMerchantUrl);
+      return destination.protocol === "https:" ? destination.toString() : "#";
+    } catch {
+      return "#";
+    }
+  }
   // Until the publisher has an approved tracking link, send shoppers to the
   // actual product page. Never send a purchase button to a network signup page.
   if (!drop.outboundGoPath || !drop.affiliateNetwork) {
@@ -224,7 +233,6 @@ export function buildCleanBuyUrl(drop, memberSubId) {
       return "#";
     }
   }
-  if (drop.isAmazonMerchant) return drop.directMerchantUrl;
   const isLocalDev =
     typeof window !== "undefined" &&
     (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1");

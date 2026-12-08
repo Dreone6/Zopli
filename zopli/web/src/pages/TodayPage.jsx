@@ -64,6 +64,7 @@ export default function TodayPage({
   const buyUrl = buildCleanBuyUrl(drop, state.memberSubId);
   const hasPriceHistory = drop.priceHistory90d.length > 1 && drop.landedComparisons.length > 0;
   const isTrackedLink = Boolean(drop.affiliateNetwork && drop.outboundGoPath);
+  const isTaggedAmazon = Boolean(drop.isAmazonMerchant && /[?&]tag=/.test(drop.directMerchantUrl || ""));
   const easternDateParts = new Intl.DateTimeFormat("en-US", {
     timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit",
   }).formatToParts(new Date());
@@ -245,7 +246,7 @@ export default function TodayPage({
                   </p>
 
                   <p className="z-ftc-micro">
-                    Price checked {drop.dateLabel}. Confirm at retailer. {isTrackedLink ? "Affiliate link: Zopli may earn a commission." : "Direct retailer link; no affiliate commission."}
+                    Price checked {drop.dateLabel}. Confirm at retailer. {isTaggedAmazon ? "As an Amazon Associate, Zopli earns from qualifying purchases." : isTrackedLink ? "Affiliate link: Zopli may earn a commission." : "Direct retailer link; no affiliate commission."}
                   </p>
                 </div>
 
@@ -399,7 +400,7 @@ export default function TodayPage({
                 </div>
               </div>
             </article>
-            <section className="z-editorial-section" aria-label="Our take on this product">
+            {(drop.editorialPros.length > 0 || drop.editorialCons.length > 0) && <section className="z-editorial-section" aria-label="Our take on this product">
               <div className="z-editorial-heading">
                 <span className="z-eyebrow">The useful part</span>
                 <h2>Worth it for you?</h2>
@@ -415,8 +416,8 @@ export default function TodayPage({
                   <ul>{drop.editorialCons.map((point) => <li key={point}>{point}</li>)}</ul>
                 </div>
               </div>
-              <p className="z-editorial-source">Source: <a href={drop.priceSourceUrl} target="_blank" rel="noopener noreferrer">UGREEN product listing</a>, checked {drop.dateLabel}. We have not verified historical or competing prices.</p>
-            </section>
+              <p className="z-editorial-source">Source: <a href={drop.priceSourceUrl} target="_blank" rel="noopener noreferrer">{drop.merchantName} listing</a>, checked {drop.dateLabel}. {drop.sourceNote || "We have not verified historical or competing prices."}</p>
+            </section>}
           </>
         )}
       </div>
