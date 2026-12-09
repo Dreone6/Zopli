@@ -146,7 +146,16 @@ export default function TodayPage({
                       {priceIsFresh ? `${Math.round(drop.discountVs90dPct)}% BELOW RETAILER LIST` : "CHECK CURRENT PRICE"}
                     </span>
                   </div>
-                  <img src={drop.image} alt={drop.imageAlt} className="z-photo-img" />
+                  <img
+                    src={drop.image}
+                    alt={drop.imageAlt}
+                    className="z-photo-img"
+                    onError={(e) => {
+                      if (!e.currentTarget.src.endsWith("/images/placeholder-drop.svg")) {
+                        e.currentTarget.src = "/images/placeholder-drop.svg";
+                      }
+                    }}
+                  />
                   <span className="z-image-note">Illustrative image. Exact product photos at retailer.</span>
                 </div>
 
