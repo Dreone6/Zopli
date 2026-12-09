@@ -31,6 +31,9 @@ function appendSubId(baseUrl, network, subId) {
  * key the shopper still lands on the product, unmonetized.
  */
 function wrapSovrn(merchantUrl, subId) {
+  // A link already made in Sovrn (sovrn.co short link or a viglink redirect)
+  // carries its own tracking: send it as-is, never wrap it twice.
+  if (/(^|\.)(sovrn\.co|viglink\.com)$/i.test(new URL(merchantUrl).hostname)) return merchantUrl;
   const key = process.env.SOVRN_API_KEY;
   if (!key) return merchantUrl;
   const wrapped = new URL("https://redirect.viglink.com");
