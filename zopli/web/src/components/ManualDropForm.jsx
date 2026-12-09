@@ -87,6 +87,8 @@ const PRICE_STRATEGY = {
   sweetSpotMax: 1000,
   showpieceMinReference: 1000, // worth $1,000+ at full price
   showpieceMinDiscount: 50, // and at least half off
+  bigTicketOver: 1000, // any drop over $1,000 must be a jaw-dropping deal
+  bigTicketMinDiscount: 50,
 };
 
 function dropTypeFor(isoDate) {
@@ -109,6 +111,11 @@ function priceFit(price, reference, dropType) {
       return { ok: false, text: `Showpieces need at least ${showpieceMinDiscount}% off. This is ${off}% off.` };
     }
     return { ok: true, text: `Showpiece-worthy: ${off}% off a $${ref.toLocaleString()} item.` };
+  }
+  const refAll = Number(reference);
+  const offAll = refAll > p ? Math.round(((refAll - p) / refAll) * 100) : 0;
+  if (p > PRICE_STRATEGY.bigTicketOver && offAll < PRICE_STRATEGY.bigTicketMinDiscount) {
+    return { ok: false, text: `Over $${PRICE_STRATEGY.bigTicketOver.toLocaleString()} it has to be at least ${PRICE_STRATEGY.bigTicketMinDiscount}% off. This is ${offAll}% off.` };
   }
   if (p > everydayMax) {
     return { ok: false, text: `Over $${everydayMax.toLocaleString()}: save it for the Showpiece (${showpieceWeekdayName}).` };

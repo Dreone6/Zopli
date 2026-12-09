@@ -135,6 +135,9 @@ def evaluate_stage1_gate(candidate: CandidateDeal, cfg: dict[str, Any]) -> GateR
     min_discount = (
         gate["min_discount_vs_new_retail_pct"] if candidate.price_basis == "new_retail" else gate["min_discount_vs_90d_pct"]
     )
+    big_ticket = float(gate.get("big_ticket_over_usd", math.inf))
+    if candidate.landed_price > big_ticket:
+        min_discount = max(min_discount, float(gate.get("big_ticket_min_discount_pct", 0.0)))
     if candidate.discount_vs_90d_pct < min_discount:
         reference = "retail when new" if candidate.price_basis == "new_retail" else "90d median"
         reasons.append(

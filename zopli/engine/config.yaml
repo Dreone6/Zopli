@@ -7,6 +7,10 @@ quality_gate:
   min_discount_vs_90d_pct: 20.0
   # Pre-owned and refurbished items compare against the retail price when new.
   min_discount_vs_new_retail_pct: 30.0
+  # Founder rule (December 9, 2026): to go over $1,000, it has to be a
+  # jaw-dropping deal. Any drop priced over this needs at least this discount.
+  big_ticket_over_usd: 1000.0
+  big_ticket_min_discount_pct: 50.0
   min_merchant_trust_score: 0.80
   require_in_stock: true
   block_restricted_coupons: true

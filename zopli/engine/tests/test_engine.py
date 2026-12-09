@@ -263,8 +263,8 @@ def _luxury_deal(**overrides) -> CandidateDeal:
         image_url="https://example.com/lv.jpg",
         current_price=1150.0,
         shipping_cost=0.0,
-        typical_90d_price=2030.0,  # retail price when new
-        list_msrp=2030.0,
+        typical_90d_price=2400.0,  # retail price when new
+        list_msrp=2400.0,
         rating=0.0,
         review_count=0,
         quality_basis="authenticated_resale",
@@ -301,7 +301,7 @@ def test_independent_retailer_needs_disclosure_and_profile_supplies_it() -> None
 
     raw = _base_good_deal(
         merchant_name="Jomashop", category="Watches & Jewelry", rating=0.0, review_count=0,
-        current_price=3200.0, typical_90d_price=4200.0, list_msrp=4500.0,
+        current_price=3200.0, typical_90d_price=6800.0, list_msrp=6800.0,
     )
     assert not evaluate_stage1_gate(raw, cfg).passed  # no ratings, still "reviews"
     profiled = apply_merchant_profile(raw, cfg)
@@ -337,7 +337,7 @@ def test_everyday_penalizes_prices_outside_the_sweet_spot() -> None:
     penalty = cfg["price_strategy"]["everyday"]["off_sweet_spot_penalty"]
     in_spot = score_candidate(_base_good_deal(current_price=400.0, typical_90d_price=600.0), cfg)
     cheap = score_candidate(_base_good_deal(current_price=99.0, typical_90d_price=149.0), cfg)
-    pricey = score_candidate(_luxury_deal(current_price=1300.0, typical_90d_price=2030.0), cfg)
+    pricey = score_candidate(_luxury_deal(current_price=1300.0, typical_90d_price=2800.0), cfg)
     assert in_spot.price_fit_penalty == 0.0
     assert cheap.price_fit_penalty == penalty and cheap.fits_slot
     assert pricey.price_fit_penalty == penalty and pricey.fits_slot
@@ -397,4 +397,15 @@ def test_showpiece_must_be_a_serious_deal() -> None:
     result = rank_daily_shortlist([expensive_but_mild, steal, cheap_item], cfg=cfg, drop_type="showpiece")
     assert result["drop_type"] == "showpiece"
     assert [f["sku"] for f in result["top_finalists"]] == ["STEAL"]
-    assert result["rejection_receipt"]["held_for_other_slot"] == 2
+    assert result["rejection_receipt"]["held_for_other_slot"] == 1  # SMALL; MILD fails the $1,000 rule
+
+
+def test_over_1000_needs_a_jaw_dropping_deal_any_day() -> None:
+    """Founder rule: any drop priced over $1,000 must be at least 50% off."""
+    cfg = load_config()
+    mild = evaluate_stage1_gate(_luxury_deal(current_price=1400.0, typical_90d_price=2300.0, list_msrp=2300.0), cfg)
+    big = evaluate_stage1_gate(_luxury_deal(current_price=1400.0, typical_90d_price=3100.0, list_msrp=3100.0), cfg)
+    under = evaluate_stage1_gate(_luxury_deal(current_price=950.0, typical_90d_price=1500.0, list_msrp=1500.0), cfg)
+    assert not mild.passed and any("50.0%" in r for r in mild.rejection_reasons)  # 39% off
+    assert big.passed  # 55% off
+    assert under.passed  # $950 at 37% off: normal rules apply

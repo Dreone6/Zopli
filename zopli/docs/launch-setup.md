@@ -48,6 +48,7 @@ Sign in at zopli.io/admin, open **Add a product by hand**, and fill in the form.
 
 Set in `engine/config.yaml` under `price_strategy`:
 
+- Founder rule: any drop priced over $1,000, on any day, must be at least 50% off (`big_ticket_over_usd` in `quality_gate`).
 - Everyday drops favor the $150 to $1,000 sweet spot. A pick outside it loses 10 points but can still win if it is clearly the best deal. Anything over $2,000 is held for the Showpiece.
 - Friday is the Showpiece: a serious deal, not just an expensive item. It must be worth $1,000 or more at full price (typical price, or retail when new for pre-owned) and be at least 50% off; today's price can be up to $25,000. If nothing qualifies, the day falls back to an everyday pick.
 - The pipeline builds tomorrow's shortlist by default (`--drop-date` to change it) and works out the slot from the weekday. `stage_candidates.py` stages it for that same date.
