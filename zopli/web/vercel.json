@@ -13,7 +13,11 @@
       "destination": "/api/card?f=:format&id=:file"
     },
     {
-      "source": "/((?!api/|go/|card/|images/|assets/|manifest\\.webmanifest|favicon|robots\\.txt|sw\\.js).*)",
+      "source": "/pack/:file",
+      "destination": "/api/pack?id=:file"
+    },
+    {
+      "source": "/((?!api/|go/|card/|pack/|images/|assets/|manifest\\.webmanifest|favicon|robots\\.txt|sw\\.js).*)",
       "destination": "/index.html"
     }
   ],

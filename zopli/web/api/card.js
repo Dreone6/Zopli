@@ -31,6 +31,8 @@ const SIZES = {
   story: { width: 1080, height: 1920 },
   og: { width: 1200, height: 630 },
   reel: { width: 1080, height: 1920 },
+  lastcall: { width: 1080, height: 1920 },
+  teaser: { width: 1080, height: 1920 },
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -312,12 +314,19 @@ function feedCard(drop, photo, logo) {
   );
 }
 
-function storyCard(drop, photo, logo) {
+function storyCard(drop, photo, logo, { lastCall = false } = {}) {
   const p = pricing(drop);
   return el(
     "div",
     { width: 1080, height: 1920, backgroundColor: "#FFFFFF", flexDirection: "column", padding: "240px 72px 280px" },
-    header(logo, drop, { logoW: 210, pillSize: 28 }),
+    lastCall
+      ? el(
+          "div",
+          { justifyContent: "space-between", alignItems: "center" },
+          img(logo, { width: 210, height: Math.round((210 * 459) / 754) }),
+          pill("LAST CALL", { bg: ORANGE, color: INK, size: 30 })
+        )
+      : header(logo, drop, { logoW: 210, pillSize: 28 }),
     photoPanel(photo, drop.brand, { width: 936, height: 700, marginTop: 40 }, 120),
     el("div", { marginTop: 40 }, brandLine(drop, 28)),
     el(
@@ -341,7 +350,54 @@ function storyCard(drop, photo, logo) {
         fontWeight: 800,
         fontSize: 46,
       },
-      "Link in bio  ·  zopli.io"
+      lastCall ? "Ends at midnight  ·  zopli.io" : "Link in bio  ·  zopli.io"
+    )
+  );
+}
+
+// "Tomorrow at midnight" story: says what kind of piece and what it saves,
+// never the brand or the photo, so the drop stays a surprise.
+const TEASER_KIND = {
+  "Designer Bags & Accessories": "A designer bag",
+  "Designer Fashion & Footwear": "A designer piece",
+  "Premium Tech & Audio": "Premium tech",
+  "Fragrance & Grooming": "A beauty favorite",
+  "Watches & Jewelry": "A watch or jewel",
+  "Home & Kitchen": "A home upgrade",
+};
+
+function teaserCard(drop, logo) {
+  const p = pricing(drop);
+  const kind = TEASER_KIND[drop.category] || "A luxury piece";
+  const show = drop.drop_type === "showpiece";
+  return el(
+    "div",
+    { width: 1080, height: 1920, backgroundColor: INK, flexDirection: "column", alignItems: "center", padding: "300px 90px 380px" },
+    img(logo, { width: 260, height: Math.round((260 * 459) / 754) }),
+    el("div", { flexGrow: 1 }),
+    pill(show ? "SHOWPIECE FRIDAY" : "TOMORROW AT MIDNIGHT", { bg: ORANGE, color: INK, size: 32 }),
+    el(
+      "div",
+      { fontFamily: "Jakarta", fontWeight: 800, fontSize: 104, color: "#FFFFFF", textAlign: "center", lineHeight: 1.05, marginTop: 48 },
+      `${kind}.`
+    ),
+    p.saved
+      ? el(
+          "div",
+          { fontFamily: "Jakarta", fontWeight: 800, fontSize: 120, color: ORANGE, textAlign: "center", lineHeight: 1.05, marginTop: 24 },
+          `Save ${p.saved}`
+        )
+      : null,
+    el(
+      "div",
+      { fontFamily: "DM Sans", fontWeight: 500, fontSize: 44, color: "#D0D5DD", textAlign: "center", lineHeight: 1.3, marginTop: 36 },
+      p.saved ? `${p.pct}% off, sold new. Revealed at midnight Eastern.` : "Revealed at midnight Eastern."
+    ),
+    el("div", { flexGrow: 1 }),
+    el(
+      "div",
+      { backgroundColor: ORANGE, color: INK, borderRadius: 999, padding: "26px 60px", fontFamily: "Jakarta", fontWeight: 800, fontSize: 44 },
+      "Get it first  ·  zopli.io"
     )
   );
 }
@@ -474,9 +530,13 @@ export async function renderCard({ drop, format, photo }) {
   const size = SIZES[format] || SIZES.feed;
   const fmt = SIZES[format] ? format : "feed";
   const tree = !drop
-    ? brandCard(fmt === "reel" ? "story" : fmt, logo)
+    ? brandCard(SIZES[fmt].height === 1920 ? "story" : fmt, logo)
     : fmt === "reel"
       ? reelOverlay(drop, logo)
+      : fmt === "teaser"
+      ? teaserCard(drop, logo)
+      : fmt === "lastcall"
+      ? storyCard(drop, photo, logo, { lastCall: true })
       : fmt === "story"
       ? storyCard(drop, photo, logo)
       : fmt === "og"
@@ -504,7 +564,7 @@ export default async function handler(req, res) {
   }
 
   try {
-    const photo = drop && format !== "reel" ? await loadPhoto(drop.image_url) : null;
+    const photo = drop && format !== "reel" && format !== "teaser" ? await loadPhoto(drop.image_url) : null;
     const png = await renderCard({ drop, format, photo });
     res.setHeader("Content-Type", "image/png");
     res.setHeader(

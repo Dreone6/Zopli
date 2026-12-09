@@ -301,9 +301,21 @@ export default function DailyApprovalPanel({ membershipGate }) {
                                 </button>
                               </>
                             ) : (
-                              <span className={c.status === "approved" ? "z-ship-pill" : "z-comp-tag"}>
-                                {c.status === "approved" ? "Published" : "Declined"}
-                              </span>
+                              <>
+                                <span className={c.status === "approved" ? "z-ship-pill" : "z-comp-tag"}>
+                                  {c.status === "approved" ? "Published" : "Declined"}
+                                </span>
+                                {c.status === "approved" ? (
+                                  <a
+                                    href={`/pack/${c.id}.csv`}
+                                    className="z-btn"
+                                    style={{ padding: "6px 14px", fontSize: 13, textDecoration: "none" }}
+                                    title="Metricool file with this day's reel, story, last call and tomorrow's teaser"
+                                  >
+                                    Social posts (CSV)
+                                  </a>
+                                ) : null}
+                              </>
                             )}
                           </div>
                         </div>

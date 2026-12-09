@@ -72,6 +72,9 @@ def media_for(r):
 
 out = []
 missing = []
+# Drop posts now come from the daily social pack (/pack/<candidate id>.csv),
+# made once a drop is approved, so this file holds the 35 brand posts only.
+rows = [r for r in rows if r["kind"] != "Drop"]
 for r in rows:
     fmt, pics, alts = media_for(r)
     for u in pics:
@@ -96,7 +99,7 @@ for r in rows:
         d.update({"Facebook":"TRUE","Instagram":"TRUE","TikTok":"FALSE","YouTube":"FALSE",
                   "Instagram Post Type":"STORY","Facebook Post Type":"STORY"})
     out.append(d)
-with open("Zopli Metricool 50 posts.csv","w",newline="",encoding="utf-8") as fh:
+with open("Zopli Metricool brand posts.csv","w",newline="",encoding="utf-8") as fh:
     w = csv.DictWriter(fh, fieldnames=cols); w.writeheader(); w.writerows(out)
 print(len(out), "rows,", len(cols), "columns;", len(out) - len(missing), "with media")
 for m_ in missing: print("  film:", *m_)
