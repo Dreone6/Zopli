@@ -133,6 +133,22 @@ luxury_merchants:
   - { name: "Canada Goose", quality_basis: authorized_retailer }
   - { name: "Swarovski", quality_basis: authorized_retailer }
   - { name: "Coach Outlet", quality_basis: authorized_retailer }
+  # Authorized stores for the hot-seller watchlist (December 9, 2026).
+  - { name: "Macy's", aliases: ["Macys"], quality_basis: authorized_retailer }
+  - { name: "Sephora", quality_basis: authorized_retailer }
+  - { name: "Ulta Beauty", aliases: ["Ulta"], quality_basis: authorized_retailer }
+  - { name: "Best Buy", aliases: ["BestBuy"], quality_basis: authorized_retailer }
+  - { name: "Apple", quality_basis: authorized_retailer }
+  - { name: "Target", quality_basis: authorized_retailer }
+  - { name: "Coach", quality_basis: authorized_retailer }
+  - { name: "Marc Jacobs", quality_basis: authorized_retailer }
+  - { name: "Tissot", quality_basis: authorized_retailer }
+  - { name: "Oura", quality_basis: authorized_retailer }
+  - { name: "Ray-Ban", aliases: ["Ray Ban"], quality_basis: authorized_retailer }
+  - { name: "Therabody", quality_basis: authorized_retailer }
+  - { name: "Sony", quality_basis: authorized_retailer }
+  - { name: "Le Creuset", quality_basis: authorized_retailer }
+  - { name: "Williams Sonoma", aliases: ["Williams-Sonoma"], quality_basis: authorized_retailer }
   - name: "Jomashop"
     quality_basis: independent_retailer
     disclosure: "Sold by Jomashop, an independent retailer that is not an authorized dealer for every brand it carries. Jomashop provides its own warranty in place of the manufacturer's."
@@ -145,6 +161,46 @@ luxury_merchants:
   - name: "FragranceX"
     quality_basis: independent_retailer
     disclosure: "Sold by FragranceX, a discount retailer that is not an authorized seller for every brand it carries. Check the listing for its return terms."
+
+# Hot-seller watchlist (founder rule, December 9, 2026): products people
+# already want, tracked on every run at authorized retailers. The moment one
+# is min_discount_pct off it gets bonus points and jumps the queue; at
+# prime_discount_pct it gets more. 20% is the starting line, 30% the target.
+# Anything with auto_hot_min_reviews reviews at auto_hot_min_rating or better
+# counts as a proven seller too, so new hits are caught without a list edit.
+hot_watchlist:
+  min_discount_pct: 20.0
+  prime_discount_pct: 30.0
+  bonus_points: 15.0
+  prime_bonus_points: 25.0
+  auto_hot_min_reviews: 5000
+  auto_hot_min_rating: 4.5
+  items:
+    # Fragrance
+    - { name: "Baccarat Rouge 540", match: ["baccarat rouge 540"], query: "Baccarat Rouge 540", category: "Fragrance & Grooming" }
+    - { name: "Dior Sauvage", match: ["dior sauvage"], query: "Dior Sauvage", category: "Fragrance & Grooming" }
+    - { name: "YSL Libre", match: ["libre yves saint laurent", "ysl libre", "saint laurent libre"], query: "YSL Libre", category: "Fragrance & Grooming" }
+    - { name: "Tom Ford Oud Wood", match: ["tom ford oud wood"], query: "Tom Ford Oud Wood", category: "Fragrance & Grooming" }
+    - { name: "Valentino Born in Roma", match: ["born in roma"], query: "Valentino Born in Roma", category: "Fragrance & Grooming" }
+    # Hair tools
+    - { name: "Dyson Airwrap", match: ["dyson airwrap"], query: "Dyson Airwrap", category: "Fragrance & Grooming" }
+    - { name: "Dyson Supersonic", match: ["dyson supersonic"], query: "Dyson Supersonic", category: "Fragrance & Grooming" }
+    - { name: "Dyson Airstrait", match: ["dyson airstrait"], query: "Dyson Airstrait", category: "Fragrance & Grooming" }
+    # Audio and tech
+    - { name: "AirPods Max", match: ["airpods max"], query: "AirPods Max", category: "Premium Tech & Audio" }
+    - { name: "AirPods Pro", match: ["airpods pro"], query: "AirPods Pro", category: "Premium Tech & Audio" }
+    - { name: "Bose QuietComfort Ultra", match: ["quietcomfort ultra"], query: "Bose QuietComfort Ultra", category: "Premium Tech & Audio" }
+    - { name: "Sony WH-1000XM6", match: ["wh-1000xm6", "1000xm6"], query: "Sony WH-1000XM6", category: "Premium Tech & Audio" }
+    - { name: "Apple Watch Ultra", match: ["apple watch ultra"], query: "Apple Watch Ultra", category: "Premium Tech & Audio" }
+    - { name: "Oura Ring", match: ["oura ring"], query: "Oura Ring", category: "Premium Tech & Audio" }
+    - { name: "Ray-Ban Meta glasses", match: ["ray-ban meta", "ray ban meta"], query: "Ray-Ban Meta glasses", category: "Premium Tech & Audio" }
+    - { name: "Theragun PRO", match: ["theragun pro"], query: "Theragun PRO", category: "Premium Tech & Audio" }
+    # Bags and watches
+    - { name: "Coach Tabby", match: ["coach tabby", "tabby shoulder bag"], query: "Coach Tabby bag", category: "Designer Bags & Accessories" }
+    - { name: "Marc Jacobs The Tote Bag", match: ["marc jacobs the tote"], query: "Marc Jacobs The Tote Bag", category: "Designer Bags & Accessories" }
+    - { name: "Tissot PRX", match: ["tissot prx"], query: "Tissot PRX", category: "Watches & Jewelry" }
+    # Home
+    - { name: "Le Creuset Dutch oven", match: ["le creuset dutch oven", "le creuset round dutch oven"], query: "Le Creuset Dutch oven", category: "Home & Kitchen" }
 
 # PAUSED (December 9, 2026): pre-owned and refurbished. Kept, not deleted, in
 # case Zopli adds a thrift version later. The engine ignores this section. To

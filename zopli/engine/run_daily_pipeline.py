@@ -235,7 +235,13 @@ def collect_live_candidates(cfg: dict) -> list[CandidateDeal]:
 
     impact = ImpactConnector()
     if impact.is_configured:
-        for item in cfg.get("luxury_catalog_queries", []):
+        # Luxury searches plus every hot-seller watchlist item, checked each run.
+        queries = list(cfg.get("luxury_catalog_queries", []))
+        queries += [
+            {"query": w["query"], "category": w["category"]}
+            for w in (cfg.get("hot_watchlist") or {}).get("items", [])
+        ]
+        for item in queries:
             try:
                 candidates.extend(impact.search_catalog_items(query=item["query"], category=item["category"]))
             except Exception:
@@ -311,6 +317,11 @@ def main() -> None:
             f"(${finalist['landed_price']:.2f} vs ${finalist['typical_90d_price']:.2f}, "
             f"-{finalist['discount_vs_90d_pct']:.1f}%, {finalist['rating'] or '-'}★/{finalist['review_count'] or 0} revs)"
         )
+    hot = [w for w in report.get("hot_watchlist", []) if w["status"] != "not seen"]
+    if hot:
+        print("[ZOPLI Watchlist]")
+        for w in hot:
+            print(f"  {w['status'].upper():5} {w['name']}: -{w['best_discount_pct']}% at {w['merchant']} (${w['price']:.2f})")
     print(f"Saved shortlist to {out_path}")
 
 

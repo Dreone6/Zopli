@@ -435,3 +435,43 @@ def test_bigger_dollar_savings_rank_higher() -> None:
     assert balmain.component_scores["savings_bonus"] == 5.0  # $1,497 saved
     assert small.component_scores["savings_bonus"] == 3.75  # $750 saved
     assert balmain.base_z_score > small.base_z_score
+
+
+def test_hot_watchlist_hit_jumps_the_queue() -> None:
+    """Founder rule: a proven best seller at 20%+ off beats an ordinary deal; 30%+ earns more."""
+    cfg = load_config()
+    plain = _base_good_deal(sku="PLAIN", title="Generic Premium Headphones", brand="Acme",
+                            current_price=339.0, typical_90d_price=449.0, list_msrp=449.0)
+    hot20 = _base_good_deal(sku="HOT20", title="Bose QuietComfort Ultra Headphones", brand="Bose",
+                            current_price=339.0, typical_90d_price=449.0, list_msrp=449.0)
+    hot30 = _base_good_deal(sku="HOT30", title="Bose QuietComfort Ultra Headphones", brand="Bose",
+                            current_price=299.0, typical_90d_price=449.0, list_msrp=449.0)
+    s_plain, s20, s30 = (score_candidate(c, cfg) for c in (plain, hot20, hot30))
+    assert s_plain.watchlist_match == "" and s_plain.component_scores["hot_watchlist_bonus"] == 0
+    assert s20.watchlist_match == "Bose QuietComfort Ultra"
+    assert s20.component_scores["hot_watchlist_bonus"] == cfg["hot_watchlist"]["bonus_points"]
+    assert s30.component_scores["hot_watchlist_bonus"] == cfg["hot_watchlist"]["prime_bonus_points"]
+    assert s20.final_z_score > s_plain.final_z_score
+
+    report = rank_daily_shortlist([plain, hot20], cfg=cfg, top_n=1)
+    assert report["top_finalists"][0]["sku"] == "HOT20"
+    row = next(w for w in report["hot_watchlist"] if w["name"] == "Bose QuietComfort Ultra")
+    assert row["status"] == "ready" and row["best_discount_pct"] >= 20
+
+
+def test_watchlist_item_below_20_percent_is_close_not_ready() -> None:
+    cfg = load_config()
+    br540 = _luxury_deal(sku="BR540", title="Baccarat Rouge 540 Eau de Parfum 200ml",
+                         brand="Maison Francis Kurkdjian", category="Fragrance & Grooming", merchant_name="Macy's",
+                         current_price=607.0, typical_90d_price=715.0, list_msrp=715.0, price_basis="typical_90d")
+    s = score_candidate(br540, cfg)
+    assert s.watchlist_match == "Baccarat Rouge 540"
+    assert not s.gate.passed  # 15% off misses the 20% floor
+    row = next(w for w in rank_daily_shortlist([br540], cfg=cfg)["hot_watchlist"] if w["name"] == "Baccarat Rouge 540")
+    assert row["status"] == "close" and 14 < row["best_discount_pct"] < 20
+
+
+def test_heavily_reviewed_products_count_as_proven_sellers() -> None:
+    cfg = load_config()
+    star = _base_good_deal(sku="STAR", title="Some Cult Favorite Gadget", brand="Acme", rating=4.7, review_count=12000)
+    assert score_candidate(star, cfg).watchlist_match == "Proven seller (reviews)"

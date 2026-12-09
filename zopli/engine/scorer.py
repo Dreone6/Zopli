@@ -106,6 +106,38 @@ def apply_merchant_profile(candidate: CandidateDeal, cfg: dict[str, Any]) -> Can
     return candidate
 
 
+def watchlist_match(candidate: CandidateDeal, cfg: dict[str, Any]) -> str:
+    """Name of the hot-seller watchlist item this candidate is, or "".
+
+    Curated items match when every word of one of their match phrases is in
+    the title or brand. Anything reviewed at least auto_hot_min_reviews times
+    at auto_hot_min_rating or better counts as a proven seller too.
+    """
+    wl = cfg.get("hot_watchlist") or {}
+    text = f"{candidate.brand} {candidate.title}".lower()
+    for item in wl.get("items", []):
+        for phrase in item.get("match", []):
+            if all(word in text for word in phrase.lower().split()):
+                return item["name"]
+    min_reviews = int(wl.get("auto_hot_min_reviews", 0) or 0)
+    if min_reviews and candidate.review_count >= min_reviews and candidate.rating >= float(wl.get("auto_hot_min_rating", 5.0)):
+        return "Proven seller (reviews)"
+    return ""
+
+
+def watchlist_bonus(candidate: CandidateDeal, cfg: dict[str, Any], match: str) -> float:
+    """Points a watchlist hit earns: bonus_points at min_discount_pct off, prime_bonus_points at prime_discount_pct."""
+    if not match:
+        return 0.0
+    wl = cfg.get("hot_watchlist") or {}
+    pct = candidate.discount_vs_90d_pct
+    if pct >= float(wl.get("prime_discount_pct", 30.0)):
+        return float(wl.get("prime_bonus_points", 0.0))
+    if pct >= float(wl.get("min_discount_pct", 20.0)):
+        return float(wl.get("bonus_points", 0.0))
+    return 0.0
+
+
 def evaluate_stage1_gate(candidate: CandidateDeal, cfg: dict[str, Any]) -> GateResult:
     """Run hard eligibility rules protecting ZOPLI subscribers from low-quality or fake deals."""
     gate = cfg["quality_gate"]
@@ -198,6 +230,7 @@ def score_candidate(
     gate = evaluate_stage1_gate(candidate, cfg)
     epv_usd = compute_epv(candidate, cfg)
     fits_slot, price_fit_penalty = price_slot_fit(candidate, cfg, drop_type)
+    hot = watchlist_match(candidate, cfg)
 
     if not gate.passed:
         return ScoredDeal(
@@ -210,6 +243,7 @@ def score_candidate(
             component_scores={},
             price_fit_penalty=price_fit_penalty,
             fits_slot=fits_slot,
+            watchlist_match=hot,
         )
 
     weights = cfg["scoring_weights"]
@@ -265,7 +299,10 @@ def score_candidate(
         min(1.0, saved_usd / full_savings) * float(cfg.get("savings_bonus_max_points", 0.0)) if full_savings > 0 else 0.0
     )
     components["savings_bonus"] = savings_bonus
-    base_z = min(100.0, base_z + savings_bonus)
+    # Hot-seller watchlist: a proven best seller at 20%+ off jumps the queue.
+    hot_bonus = watchlist_bonus(candidate, cfg, hot)
+    components["hot_watchlist_bonus"] = hot_bonus
+    base_z = min(100.0, base_z + savings_bonus + hot_bonus)
 
     # Soft Category Variety Penalty (never hard-blocks a >=90 score anomaly!)
     variety_penalty = 0.0
@@ -287,7 +324,34 @@ def score_candidate(
         component_scores=components,
         price_fit_penalty=price_fit_penalty,
         fits_slot=fits_slot,
+        watchlist_match=hot,
     )
+
+
+def watchlist_report(scored: list[ScoredDeal], cfg: dict[str, Any]) -> list[dict[str, Any]]:
+    """Where each curated watchlist item stands this run: ready (passed the gate at
+    20%+ off), close (found, not deep enough yet), or not seen."""
+    wl = cfg.get("hot_watchlist") or {}
+    min_pct = float(wl.get("min_discount_pct", 20.0))
+    rows = []
+    for item in wl.get("items", []):
+        hits = [s for s in scored if s.watchlist_match == item["name"]]
+        if not hits:
+            rows.append({"name": item["name"], "status": "not seen", "best_discount_pct": None})
+            continue
+        best = max(hits, key=lambda s: s.candidate.discount_vs_90d_pct)
+        ready = [s for s in hits if s.gate.passed and s.candidate.discount_vs_90d_pct >= min_pct]
+        pick = max(ready, key=lambda s: s.final_z_score) if ready else best
+        rows.append({
+            "name": item["name"],
+            "status": "ready" if ready else "close",
+            "best_discount_pct": round(pick.candidate.discount_vs_90d_pct, 1),
+            "price": pick.candidate.landed_price,
+            "merchant": pick.candidate.merchant_name,
+            "title": pick.candidate.title,
+        })
+    order = {"ready": 0, "close": 1, "not seen": 2}
+    return sorted(rows, key=lambda r: (order[r["status"]], -(r["best_discount_pct"] or 0)))
 
 
 def rank_daily_shortlist(
@@ -348,4 +412,5 @@ def rank_daily_shortlist(
         "all_passed_count": len(passed),
         "eligible_today_count": len(eligible),
         "rejected_sample": [s.to_summary_dict() for s in rejected[:10]],
+        "hot_watchlist": watchlist_report(scored, config),
     }

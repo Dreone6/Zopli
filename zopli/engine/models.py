@@ -103,6 +103,8 @@ class ScoredDeal:
     # whether the price fits today's slot (everyday or showpiece) at all.
     price_fit_penalty: float = 0.0
     fits_slot: bool = True
+    # Hot-seller watchlist item this deal matched, or "" (see hot_watchlist).
+    watchlist_match: str = ""
 
     def to_summary_dict(self) -> dict[str, Any]:
         return {
@@ -132,6 +134,7 @@ class ScoredDeal:
             "variety_penalty": round(self.variety_penalty, 2),
             "price_fit_penalty": round(self.price_fit_penalty, 2),
             "fits_slot": self.fits_slot,
+            "watchlist_match": self.watchlist_match or None,
             "final_z_score": round(self.final_z_score, 2),
             "expected_epv_usd": round(self.expected_epv_usd, 4),
             "component_scores": {k: round(v, 2) for k, v in self.component_scores.items()},
