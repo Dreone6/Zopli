@@ -12,7 +12,7 @@ What has to be set outside the code for the luxury lane, the daily email, the So
 | `MAILING_ADDRESS` | daily email footer | A real postal address or PO box. US law (CAN-SPAM) requires one in every marketing email; the job will not send without it |
 | `CRON_SECRET` | daily email | Any long random string. Vercel Cron sends it automatically |
 | `SOVRN_API_KEY` | `/go` links for drops on network `sovrn` | Sovrn Platform → Sites → the key icon for zopli.io (the public Commerce API key) |
-| `SITE_URL` | optional | Defaults to `https://zopli.io` |
+| `SITE_URL` | email links, one-click unsubscribe | Set to `https://www.zopli.io`, because zopli.io redirects to www |
 
 ## Resend (email sending)
 
@@ -24,7 +24,7 @@ What has to be set outside the code for the luxury lane, the daily email, the So
 
 Signups are confirmed through a Supabase Auth email link. Only confirmed addresses get the daily email and count toward the 500-subscriber milestone.
 
-1. Authentication → URL Configuration: set **Site URL** to `https://zopli.io` and add `https://zopli.io/**` to **Redirect URLs**.
+1. Authentication → URL Configuration: set **Site URL** to `https://www.zopli.io` and add both `https://www.zopli.io/**` and `https://zopli.io/**` to **Redirect URLs**. zopli.io redirects to www, and signup sends people back to the address they signed up on.
 2. Authentication → Emails → SMTP Settings: turn on custom SMTP with Resend (host `smtp.resend.com`, port 465, user `resend`, password = a Resend API key, sender `Zopli <hello@zopli.io>`). Supabase's built-in sender only allows a few emails per hour.
 3. Authentication → Emails → Templates → Magic Link: change the subject to "Confirm your Zopli daily drop" and the body to a short line with the `{{ .ConfirmationURL }}` button, so new subscribers know what the email is.
 
