@@ -34,7 +34,7 @@ export default function UnwrapWrapper({ drop, onUnwrap, onEnableInstantOpen }) {
           <span className="z-parcel-kicker">
             Drop #{String(drop.dropNumber).padStart(3, "0")} · {drop.dateLabel}
           </span>
-          <img src="/images/zopli-wordmark.png" alt="ZOPLI" className="z-parcel-logo" />
+          <img src="/images/zopli-wordmark.svg" alt="Zopli" className="z-parcel-logo" />
           <h1 className="z-parcel-title">Today’s surprise deal is ready.</h1>
           <p className="z-parcel-subtitle">
             We curate the highest quality available at the best daily deals. Tap or peel the corner to reveal today’s

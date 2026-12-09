@@ -62,7 +62,7 @@ export default function Header({
             onClick={() => navigate("/")}
             aria-label="ZOPLI Home"
           >
-            <img src="/images/zopli-wordmark.png" alt="ZOPLI" className="z-brand-logo" />
+            <img src="/images/zopli-wordmark.svg" alt="Zopli" className="z-brand-logo" />
             <span className="z-brand-divider" aria-hidden="true" />
             <span className="z-brand-tagline">One Day. One Deal. One Surprise.</span>
           </button>

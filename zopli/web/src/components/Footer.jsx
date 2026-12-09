@@ -26,7 +26,7 @@ export default function Footer({ navigate }) {
       <div className="z-container">
         <div className="z-footer-grid">
           <div className="z-footer-brand">
-            <img src="/images/zopli-wordmark.png" alt="ZOPLI" className="z-footer-logo" />
+            <img src="/images/zopli-wordmark.svg" alt="Zopli" className="z-footer-logo" />
             <p className="z-footer-copy">
               Luxury for less, one drop a day. Designer pieces and premium tech from retailers that stand behind what
               they sell, at prices we check.
