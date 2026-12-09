@@ -9,7 +9,11 @@
       "destination": "/api/go/:slug"
     },
     {
-      "source": "/((?!api/|go/|images/|assets/|manifest\\.webmanifest|favicon|robots\\.txt|sw\\.js).*)",
+      "source": "/card/:format/:file",
+      "destination": "/api/card?f=:format&id=:file"
+    },
+    {
+      "source": "/((?!api/|go/|card/|images/|assets/|manifest\\.webmanifest|favicon|robots\\.txt|sw\\.js).*)",
       "destination": "/index.html"
     }
   ],
@@ -84,5 +88,11 @@
       "path": "/api/cron/daily-email",
       "schedule": "0 12 * * *"
     }
-  ]
+  ],
+  "functions": {
+    "api/card.js": {
+      "includeFiles": "api/_assets/**",
+      "maxDuration": 15
+    }
+  }
 }

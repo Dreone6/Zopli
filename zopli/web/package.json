@@ -10,10 +10,12 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@resvg/resvg-js": "^2.6.2",
     "@supabase/supabase-js": "^2.120.0",
     "@vercel/analytics": "^2.0.1",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "satori": "^0.64.3"
   },
   "devDependencies": {
     "@types/react": "^19.3.0",
