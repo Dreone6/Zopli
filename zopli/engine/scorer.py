@@ -12,8 +12,9 @@ Stage 2: 100-Point Composite Z_score balancing subscriber value & bottom-line EP
          with a -8 pt soft consecutive-category penalty (never hard-blocking a >=90 gem).
 
 Price strategy: everyday drops favor the $150-$1,000 sweet spot (soft penalty
-outside it, hard cap at $2,000). One weekday is the Showpiece, which only
-features $1,000+ grails and falls back to an everyday pick if none qualify.
+outside it, hard cap at $2,000). One weekday is the Showpiece: an item worth
+$1,000+ at full price, at least 50% off. It falls back to an everyday pick if
+none qualify.
 """
 
 from __future__ import annotations
@@ -68,6 +69,12 @@ def price_slot_fit(candidate: CandidateDeal, cfg: dict[str, Any], drop_type: str
         return True, 0.0
     price = candidate.landed_price
     fits = float(band.get("min_usd", 0.0)) <= price <= float(band.get("max_usd", math.inf))
+    if drop_type == "showpiece":
+        fits = (
+            fits
+            and candidate.typical_90d_price >= float(band.get("min_reference_usd", 0.0))
+            and candidate.discount_vs_90d_pct >= float(band.get("min_discount_pct", 0.0))
+        )
     penalty = 0.0
     if drop_type == "everyday" and "sweet_spot_min_usd" in band and "sweet_spot_max_usd" in band:
         if not (float(band["sweet_spot_min_usd"]) <= price <= float(band["sweet_spot_max_usd"])):

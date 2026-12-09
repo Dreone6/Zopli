@@ -30,8 +30,12 @@ price_strategy:
     off_sweet_spot_penalty: 10.0  # soft points off outside the sweet spot
   showpiece:
     weekday: friday               # monday ... sunday
-    min_usd: 1000.0
-    max_usd: 25000.0
+    # A Showpiece is a serious deal, not just an expensive item: something
+    # worth $1,000+ at full price (typical price, or retail when new for
+    # pre-owned), at least half off. "Normally $5,000, today $700."
+    min_reference_usd: 1000.0
+    min_discount_pct: 50.0
+    max_usd: 25000.0              # cap on today's price
     # If nothing qualifies, the day falls back to an everyday drop.
 
 scoring_weights:

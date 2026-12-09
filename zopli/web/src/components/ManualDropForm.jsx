@@ -85,7 +85,8 @@ const PRICE_STRATEGY = {
   everydayMax: 2000,
   sweetSpotMin: 150,
   sweetSpotMax: 1000,
-  showpieceMin: 1000,
+  showpieceMinReference: 1000, // worth $1,000+ at full price
+  showpieceMinDiscount: 50, // and at least half off
 };
 
 function dropTypeFor(isoDate) {
@@ -93,14 +94,21 @@ function dropTypeFor(isoDate) {
   return day === PRICE_STRATEGY.showpieceWeekday ? "showpiece" : "everyday";
 }
 
-function priceFit(price, dropType) {
+function priceFit(price, reference, dropType) {
   const p = Number(price);
   if (!p) return null;
-  const { everydayMax, sweetSpotMin, sweetSpotMax, showpieceMin, showpieceWeekdayName } = PRICE_STRATEGY;
+  const { everydayMax, sweetSpotMin, sweetSpotMax, showpieceMinReference, showpieceMinDiscount, showpieceWeekdayName } =
+    PRICE_STRATEGY;
   if (dropType === "showpiece") {
-    return p >= showpieceMin
-      ? { ok: true, text: "Showpiece price range." }
-      : { ok: false, text: `Showpieces should be $${showpieceMin.toLocaleString()} or more.` };
+    const ref = Number(reference);
+    const off = ref > p ? Math.round(((ref - p) / ref) * 100) : 0;
+    if (!ref || ref < showpieceMinReference) {
+      return { ok: false, text: `Showpieces should be worth $${showpieceMinReference.toLocaleString()} or more at full price.` };
+    }
+    if (off < showpieceMinDiscount) {
+      return { ok: false, text: `Showpieces need at least ${showpieceMinDiscount}% off. This is ${off}% off.` };
+    }
+    return { ok: true, text: `Showpiece-worthy: ${off}% off a $${ref.toLocaleString()} item.` };
   }
   if (p > everydayMax) {
     return { ok: false, text: `Over $${everydayMax.toLocaleString()}: save it for the Showpiece (${showpieceWeekdayName}).` };
@@ -168,7 +176,7 @@ export default function ManualDropForm({ onStaged }) {
     return Math.round(((ref - now) / ref) * 1000) / 10;
   }, [form.current_price, form.typical_90d_price]);
   const needed = isNew ? 20 : 30;
-  const fit = priceFit(form.current_price, form.drop_type);
+  const fit = priceFit(form.current_price, form.typical_90d_price, form.drop_type);
 
   function set(key) {
     return (e) => {
@@ -237,7 +245,7 @@ export default function ManualDropForm({ onStaged }) {
           <Field label="Drop date" hint="New York date the drop goes live.">
             <input type="date" required value={form.date} onChange={set("date")} className="z-input" style={input} />
           </Field>
-          <Field label="Drop type" hint={`${PRICE_STRATEGY.showpieceWeekdayName} are the weekly Showpiece ($${PRICE_STRATEGY.showpieceMin.toLocaleString()}+). Other days favor $${PRICE_STRATEGY.sweetSpotMin} to $${PRICE_STRATEGY.sweetSpotMax.toLocaleString()}.`}>
+          <Field label="Drop type" hint={`${PRICE_STRATEGY.showpieceWeekdayName} are the weekly Showpiece (worth $${PRICE_STRATEGY.showpieceMinReference.toLocaleString()}+, at least ${PRICE_STRATEGY.showpieceMinDiscount}% off). Other days favor $${PRICE_STRATEGY.sweetSpotMin} to $${PRICE_STRATEGY.sweetSpotMax.toLocaleString()}.`}>
             <select value={form.drop_type} onChange={set("drop_type")} className="z-input" style={input}>
               <option value="everyday">Everyday</option>
               <option value="showpiece">Weekly Showpiece</option>

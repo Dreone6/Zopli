@@ -346,9 +346,9 @@ def test_everyday_penalizes_prices_outside_the_sweet_spot() -> None:
 
 def test_everyday_holds_grails_for_the_showpiece() -> None:
     cfg = load_config()
-    grail = _luxury_deal(sku="ROLEX-1", title="Rolex Submariner", merchant_name="Bob's Watches",
-                         category="Watches & Jewelry", current_price=9800.0, typical_90d_price=14500.0,
-                         list_msrp=14500.0)
+    grail = _luxury_deal(sku="GRAIL-1", title="Cartier Panthere", merchant_name="Bob's Watches",
+                         category="Watches & Jewelry", current_price=4200.0, typical_90d_price=9800.0,
+                         list_msrp=9800.0)
     everyday_pick = _luxury_deal(sku="COACH-1", title="Coach Tabby 26", current_price=245.0,
                                  typical_90d_price=495.0, list_msrp=495.0)
     result = rank_daily_shortlist([grail, everyday_pick], cfg=cfg, drop_type="everyday")
@@ -359,7 +359,7 @@ def test_everyday_holds_grails_for_the_showpiece() -> None:
 
     showpiece = rank_daily_shortlist([grail, everyday_pick], cfg=cfg, drop_type="showpiece")
     assert showpiece["drop_type"] == "showpiece" and not showpiece["showpiece_fallback"]
-    assert [f["sku"] for f in showpiece["top_finalists"]] == ["ROLEX-1"]
+    assert [f["sku"] for f in showpiece["top_finalists"]] == ["GRAIL-1"]
     assert showpiece["top_finalists"][0]["price_fit_penalty"] == 0.0
 
 
@@ -377,9 +377,24 @@ def test_staged_payload_carries_drop_type() -> None:
     cfg = load_config()
     report = rank_daily_shortlist(
         [_luxury_deal(merchant_name="Bob's Watches", category="Watches & Jewelry",
-                      current_price=9800.0, typical_90d_price=14500.0, list_msrp=14500.0)],
+                      current_price=4200.0, typical_90d_price=9800.0, list_msrp=9800.0)],
         cfg=cfg, drop_type="showpiece",
     )
     payload = finalist_to_payload(report["top_finalists"][0], report)
     assert payload["drop_type"] == "showpiece"
     assert payload["internal_audit_receipt"]["showpiece_fallback"] is False
+
+
+def test_showpiece_must_be_a_serious_deal() -> None:
+    """Worth $1,000+ at full price and at least half off; today's price can be low."""
+    cfg = load_config()
+    expensive_but_mild = _luxury_deal(sku="MILD", current_price=9800.0, typical_90d_price=14500.0,
+                                      list_msrp=14500.0)  # 32% off
+    steal = _luxury_deal(sku="STEAL", current_price=700.0, typical_90d_price=5000.0,
+                         list_msrp=5000.0)  # 86% off a $5,000 item
+    cheap_item = _luxury_deal(sku="SMALL", current_price=300.0, typical_90d_price=800.0,
+                              list_msrp=800.0)  # 62% off, but only worth $800
+    result = rank_daily_shortlist([expensive_but_mild, steal, cheap_item], cfg=cfg, drop_type="showpiece")
+    assert result["drop_type"] == "showpiece"
+    assert [f["sku"] for f in result["top_finalists"]] == ["STEAL"]
+    assert result["rejection_receipt"]["held_for_other_slot"] == 2
