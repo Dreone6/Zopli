@@ -86,6 +86,19 @@ luxury_merchants:
   - { name: "Bang & Olufsen", quality_basis: authorized_retailer }
   - { name: "Dyson", quality_basis: authorized_retailer }
   - { name: "Samsung", quality_basis: authorized_retailer }
+  - { name: "Neiman Marcus", quality_basis: authorized_retailer }
+  - { name: "Saks Fifth Avenue", aliases: ["Saks"], quality_basis: authorized_retailer }
+  - { name: "Bergdorf Goodman", quality_basis: authorized_retailer }
+  - { name: "FWRD", quality_basis: authorized_retailer }
+  - { name: "Rue La La", quality_basis: authorized_retailer }
+  - { name: "Gilt", quality_basis: authorized_retailer }
+  - { name: "Burberry", quality_basis: authorized_retailer }
+  - { name: "Jimmy Choo", quality_basis: authorized_retailer }
+  - { name: "Ralph Lauren", quality_basis: authorized_retailer }
+  - { name: "Montblanc", quality_basis: authorized_retailer }
+  - { name: "Canada Goose", quality_basis: authorized_retailer }
+  - { name: "Swarovski", quality_basis: authorized_retailer }
+  - { name: "Coach Outlet", quality_basis: authorized_retailer }
   - { name: "Back Market", quality_basis: certified_refurbished }
   - name: "Jomashop"
     quality_basis: independent_retailer

@@ -51,6 +51,9 @@ def finalist_to_payload(f: dict, report: dict) -> dict:
         "image_url": f.get("image_url") or "",
         "rating": f.get("rating") or None,
         "review_count": f.get("review_count") or None,
+        # Feed ratings come from the merchant's own listing; always attribute them.
+        "rating_source": (f.get("rating_source") or f["merchant_name"]) if f.get("rating") else None,
+        "rating_source_url": f.get("rating_source_url"),
         "quality_basis": f.get("quality_basis") or "reviews",
         "item_condition": f.get("item_condition") or "new",
         "quality_note": f.get("quality_note") or None,

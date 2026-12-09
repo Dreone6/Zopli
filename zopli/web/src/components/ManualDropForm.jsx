@@ -41,6 +41,19 @@ const RETAILER_BASIS = {
   "Bang & Olufsen": "authorized_retailer",
   Dyson: "authorized_retailer",
   Samsung: "authorized_retailer",
+  "Neiman Marcus": "authorized_retailer",
+  "Saks Fifth Avenue": "authorized_retailer",
+  "Bergdorf Goodman": "authorized_retailer",
+  FWRD: "authorized_retailer",
+  "Rue La La": "authorized_retailer",
+  Gilt: "authorized_retailer",
+  Burberry: "authorized_retailer",
+  "Jimmy Choo": "authorized_retailer",
+  "Ralph Lauren": "authorized_retailer",
+  Montblanc: "authorized_retailer",
+  "Canada Goose": "authorized_retailer",
+  Swarovski: "authorized_retailer",
+  "Coach Outlet": "authorized_retailer",
   "Back Market": "certified_refurbished",
   Jomashop: "independent_retailer",
   Ashford: "independent_retailer",
@@ -86,6 +99,9 @@ const EMPTY = {
   quality_note: "",
   rating: "",
   review_count: "",
+  rating_source: "",
+  rating_source_url: "",
+  owner_summary: "",
   promo_code: "",
   pros: "",
   cons: "",
@@ -153,6 +169,9 @@ export default function ManualDropForm({ onStaged }) {
       quality_note: form.quality_note,
       rating: form.rating,
       review_count: form.review_count,
+      rating_source: form.rating_source,
+      rating_source_url: form.rating_source_url.trim(),
+      owner_summary: form.owner_summary,
       promo_code: form.promo_code,
       vendor_description: form.vendor_description,
       editorial_markdown: editorial,
@@ -223,12 +242,30 @@ export default function ManualDropForm({ onStaged }) {
               <textarea value={form.quality_note} onChange={set("quality_note")} className="z-input" style={{ ...input, minHeight: 70 }} />
             </Field>
           )}
-          {form.quality_basis === "reviews" && (
-            <div style={{ display: "grid", gap: 12, gridTemplateColumns: "1fr 1fr" }}>
-              <Field label="Rating"><input inputMode="decimal" value={form.rating} onChange={set("rating")} className="z-input" style={input} placeholder="4.6" /></Field>
-              <Field label="Reviews"><input inputMode="numeric" value={form.review_count} onChange={set("review_count")} className="z-input" style={input} placeholder="850" /></Field>
-            </div>
+          <div style={{ display: "grid", gap: 12, gridTemplateColumns: "1fr 1fr" }}>
+            <Field label={form.quality_basis === "reviews" ? "Rating" : "Rating (optional)"}>
+              <input inputMode="decimal" value={form.rating} onChange={set("rating")} className="z-input" style={input} placeholder="4.6" />
+            </Field>
+            <Field label="Number of reviews">
+              <input inputMode="numeric" value={form.review_count} onChange={set("review_count")} className="z-input" style={input} placeholder="850" />
+            </Field>
+          </div>
+          {form.rating && (
+            <>
+              <Field label="Where the rating comes from" hint="Store name, e.g. Nordstrom. Amazon ratings can't be shown outside Amazon's API.">
+                <input value={form.rating_source} onChange={set("rating_source")} className="z-input" style={input} placeholder="Nordstrom" />
+              </Field>
+              <Field label="Link to those reviews">
+                <input type="url" value={form.rating_source_url} onChange={set("rating_source_url")} className="z-input" style={input} placeholder="https://" />
+              </Field>
+            </>
           )}
+          <Field
+            label="What owners say (in your words)"
+            hint="Read the real reviews, then sum them up yourself: what people love and what they complain about. Don't paste reviewers' text."
+          >
+            <textarea value={form.owner_summary} onChange={set("owner_summary")} className="z-input" style={{ ...input, minHeight: 80 }} />
+          </Field>
           <div style={{ display: "grid", gap: 12, gridTemplateColumns: "1fr 1fr" }}>
             <Field label="Today's price ($)">
               <input required inputMode="decimal" value={form.current_price} onChange={set("current_price")} className="z-input" style={input} />

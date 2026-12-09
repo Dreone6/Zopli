@@ -17,6 +17,10 @@
 --    same checks as an engine pick before it can be staged.
 -- 3. Subscribers get an unsubscribe token, and each day's email is logged so
 --    it is sent once.
+-- 4. Ratings are always attributed: a rating needs the store it came from and
+--    a link to its reviews, and owner_summary holds Zopli's own summary of
+--    what reviewers say. Review text is never copied. Amazon ratings are
+--    refused here because Amazon only allows them through its Creators API.
 -- ============================================================================
 
 -- ----------------------------------------------------------------------------
@@ -42,6 +46,16 @@ alter table public.daily_drops add column if not exists item_condition text not 
 alter table public.daily_drops add column if not exists quality_basis text not null default 'reviews';
 alter table public.daily_drops add column if not exists quality_note text;
 alter table public.daily_drops add column if not exists price_basis text not null default 'typical_90d';
+alter table public.daily_drops add column if not exists rating_source text;
+alter table public.daily_drops add column if not exists rating_source_url text;
+alter table public.daily_drops add column if not exists owner_summary text;
+
+alter table public.daily_drops drop constraint if exists daily_drops_rating_source_check;
+alter table public.daily_drops add constraint daily_drops_rating_source_check check (
+  (rating is null or length(trim(coalesce(rating_source, ''))) > 0)
+  and (rating_source_url is null or rating_source_url ~* '^https://')
+  and coalesce(rating_source, '') !~* 'amazon'
+);
 
 alter table public.daily_drops drop constraint if exists daily_drops_item_condition_check;
 alter table public.daily_drops add constraint daily_drops_item_condition_check
@@ -107,7 +121,8 @@ declare
     'internal_audit_receipt', '{}'::jsonb, 'backup_drop_payload', null,
     'item_condition', 'new', 'quality_basis', 'reviews', 'quality_note', null,
     'price_basis', 'typical_90d', 'image_url', '', 'vendor_description', '',
-    'editorial_markdown', ''
+    'editorial_markdown', '', 'rating_source', null, 'rating_source_url', null,
+    'owner_summary', null
   );
 begin
   select * into c from public.drop_candidates where id = p_id for update;
@@ -213,6 +228,9 @@ begin
     'image_url', coalesce(trim(p_payload ->> 'image_url'), ''),
     'rating', nullif(p_payload ->> 'rating', '')::numeric,
     'review_count', nullif(p_payload ->> 'review_count', '')::integer,
+    'rating_source', nullif(trim(coalesce(p_payload ->> 'rating_source', '')), ''),
+    'rating_source_url', nullif(trim(coalesce(p_payload ->> 'rating_source_url', '')), ''),
+    'owner_summary', nullif(trim(coalesce(p_payload ->> 'owner_summary', '')), ''),
     'current_price', v_current,
     'typical_90d_price', v_reference,
     'list_msrp', coalesce(nullif(p_payload ->> 'list_msrp', '')::numeric, v_reference),
@@ -261,6 +279,7 @@ begin
         when 'daily_drops_price_gate_check' then 'Pre-owned and refurbished items must be at least 30% below the retail price when new, and new items compare against the typical 90-day price.'
         when 'daily_drops_quality_gate_check' then 'The quality basis does not fit: reviews need 4.0+ stars and 100+ reviews; resale needs Pre-owned, refurbished needs Refurbished, authorized and independent need New; independent sellers need a note of at least 20 characters.'
         when 'daily_drops_rating_check' then 'Ratings below 4.0 are not featured.'
+        when 'daily_drops_rating_source_check' then 'A rating needs the store it came from and an https link to its reviews. Amazon ratings can only be shown through Amazon''s Creators API, so leave them off.'
         else 'This product does not pass the drop checks (' || coalesce(v_constraint, 'unknown') || ').'
       end;
     when not_null_violation then

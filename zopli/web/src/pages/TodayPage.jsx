@@ -194,7 +194,17 @@ export default function TodayPage({
                     ))}
                   </div>
                   <span className="z-rating-score">{drop.rating.toFixed(1)}</span>
-                  <span className="z-rating-count">({drop.reviewCount.toLocaleString()} customer reviews)</span>
+                  <span className="z-rating-count">
+                    ({drop.reviewCount.toLocaleString()} reviews
+                    {drop.ratingSource && (
+                      <>
+                        {" at "}
+                        {drop.ratingSourceUrl
+                          ? <a href={drop.ratingSourceUrl} target="_blank" rel="noopener noreferrer">{drop.ratingSource}</a>
+                          : drop.ratingSource}
+                      </>
+                    )})
+                  </span>
                 </div>}
 
                 {drop.conditionLabel && <p className="z-guest-note" style={{ marginTop: 0 }}><strong>{drop.conditionLabel}.</strong> Sold by {drop.merchantName}.</p>}
@@ -404,7 +414,7 @@ export default function TodayPage({
                 </div>
               </div>
             </article>
-            {(drop.editorialPros.length > 0 || drop.editorialCons.length > 0) && <section className="z-editorial-section" aria-label="Our take on this product">
+            {(drop.editorialPros.length > 0 || drop.editorialCons.length > 0 || drop.ownerSummary) && <section className="z-editorial-section" aria-label="Our take on this product">
               <div className="z-editorial-heading">
                 <span className="z-eyebrow">The useful part</span>
                 <h2>Worth it for you?</h2>
@@ -420,6 +430,23 @@ export default function TodayPage({
                   <ul>{drop.editorialCons.map((point) => <li key={point}>{point}</li>)}</ul>
                 </div>
               </div>
+              {drop.ownerSummary && (
+                <div className="z-editorial-card" style={{ marginTop: 16 }}>
+                  <h3>What owners say</h3>
+                  <p style={{ margin: 0 }}>{drop.ownerSummary}</p>
+                  <p style={{ margin: "8px 0 0", fontSize: 12.5, color: "var(--z-ink-muted)" }}>
+                    Summarized by Zopli from reviews
+                    {drop.ratingSource ? ` at ${drop.ratingSource}` : ""}
+                    {drop.ratingSourceUrl && (
+                      <>
+                        {". "}
+                        <a href={drop.ratingSourceUrl} target="_blank" rel="noopener noreferrer">Read them there</a>
+                      </>
+                    )}
+                    .
+                  </p>
+                </div>
+              )}
               <p className="z-editorial-source">Source: <a href={drop.priceSourceUrl} target="_blank" rel="noopener noreferrer">{drop.merchantName} listing</a>, checked {drop.dateLabel}. {drop.sourceNote || "We have not verified historical or competing prices."}</p>
             </section>}
           </>

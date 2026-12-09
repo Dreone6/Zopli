@@ -8,12 +8,12 @@ export default function FirstDropSoon({ loading, subscribedEmail, onSubscribed, 
   return (
     <div className="z-container z-anim-enter">
       <section style={{ display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center", paddingTop: 56, paddingBottom: 32 }}>
-        <span className="z-eyebrow">Luxury for less. One drop a day.</span>
+        <span className="z-eyebrow">The one-item-a-day luxury bazaar.</span>
         <h1 className="z-page-title">{loading ? "Unwrapping today’s drop…" : "The first drop is on its way."}</h1>
         {!loading && (
           <p className="z-page-sub" style={{ maxWidth: 620, margin: "12px auto 0" }}>
-            Luxury for less, one drop a day. Zopli features one designer piece or premium gadget at a price we
-            check against its real history: bags, watches, jewelry, fashion and top-tier tech from retailers that
+            One item a day, picked like a find at a luxury bazaar. Zopli features a single designer piece,
+            one-of-a-kind vintage find or premium gadget at a price we check against its real history: bags, watches, jewelry, fashion and top-tier tech from retailers that
             stand behind what they sell. You buy directly from the retailer; no Zopli account is needed.
           </p>
         )}
@@ -28,6 +28,7 @@ export default function FirstDropSoon({ loading, subscribedEmail, onSubscribed, 
               <li>Pre-owned and refurbished items: at least 30% below the retail price when new.</li>
               <li>Sold by an authorized retailer, an authenticated resale shop, or a certified refurbisher, or rated 4.0 stars or higher with at least 100 reviews.</li>
               <li>If a seller is not an authorized dealer for the brand, the drop says so and names the warranty that applies.</li>
+              <li>Ratings always name the store they come from and link to the full reviews. Our summary of what owners say is written by us.</li>
               <li>Categories: designer bags and accessories, watches and jewelry, premium tech and audio, designer fashion and footwear, luxury home and kitchen, fragrance and grooming.</li>
             </ul>
             <p style={{ textAlign: "center", marginTop: 16, fontSize: 13.5, color: "var(--z-ink-muted)" }}>
