@@ -20,7 +20,7 @@ from connectors.reconcile_commissions import (
     build_subid_affiliate_url,
     summarize_network_ledger,
 )
-from mcp.zopli_mcp_server import handle_rpc_request
+from mcp_server.zopli_mcp_server import handle_rpc_request
 from models import CandidateDeal
 from ops_concierge import triage_inbound_inquiry
 from run_daily_pipeline import build_demo_candidates
@@ -243,3 +243,77 @@ def test_watchdog_triggers_failover_on_price_spike_or_oos() -> None:
     )
     assert spike.ok is False and spike.trigger_failover is True
     assert verify_affiliate_params("https://www.ugreen.com/item?ref=zopli", ["ref"]) is True
+
+
+# ---------------------------------------------------------------------------
+# Luxury lane (December 9, 2026)
+# ---------------------------------------------------------------------------
+
+
+def _luxury_deal(**overrides) -> CandidateDeal:
+    defaults = dict(
+        sku="LUX-1",
+        title="Louis Vuitton Neverfull MM",
+        brand="Louis Vuitton",
+        category="Designer Bags & Accessories",
+        merchant_name="The RealReal",
+        affiliate_network="Impact",
+        product_url="https://www.therealreal.com/products/x",
+        affiliate_url="https://www.therealreal.com/products/x?irgwc=1",
+        image_url="https://example.com/lv.jpg",
+        current_price=1150.0,
+        shipping_cost=0.0,
+        typical_90d_price=2030.0,  # retail price when new
+        list_msrp=2030.0,
+        rating=0.0,
+        review_count=0,
+        quality_basis="authenticated_resale",
+        item_condition="pre_owned_authenticated",
+        price_basis="new_retail",
+        commission_rate=0.07,
+        estimated_return_rate=0.05,
+    )
+    defaults.update(overrides)
+    return CandidateDeal(**defaults)
+
+
+def test_authenticated_resale_passes_without_ratings() -> None:
+    cfg = load_config()
+    gate = evaluate_stage1_gate(_luxury_deal(), cfg)
+    assert gate.passed, gate.rejection_reasons
+    scored = score_candidate(_luxury_deal(), cfg)
+    assert scored.component_scores["quality_credibility"] >= 70
+
+
+def test_resale_needs_30_percent_below_new_retail() -> None:
+    gate = evaluate_stage1_gate(_luxury_deal(current_price=1500.0), load_config())
+    assert not gate.passed and any("retail when new" in r for r in gate.rejection_reasons)
+
+
+def test_unlisted_retailer_cannot_claim_a_luxury_basis() -> None:
+    gate = evaluate_stage1_gate(_luxury_deal(merchant_name="Random Resale Shop"), load_config())
+    assert not gate.passed and any("not listed" in r for r in gate.rejection_reasons)
+
+
+def test_independent_retailer_needs_disclosure_and_profile_supplies_it() -> None:
+    cfg = load_config()
+    from scorer import apply_merchant_profile
+
+    raw = _base_good_deal(
+        merchant_name="Jomashop", category="Watches & Jewelry", rating=0.0, review_count=0,
+        current_price=3200.0, typical_90d_price=4200.0, list_msrp=4500.0,
+    )
+    assert not evaluate_stage1_gate(raw, cfg).passed  # no ratings, still "reviews"
+    profiled = apply_merchant_profile(raw, cfg)
+    assert profiled.quality_basis == "independent_retailer" and "not an authorized dealer" in profiled.quality_note
+    assert evaluate_stage1_gate(profiled, cfg).passed
+
+
+def test_preowned_must_be_priced_against_new_retail() -> None:
+    gate = evaluate_stage1_gate(_luxury_deal(price_basis="typical_90d"), load_config())
+    assert not gate.passed and any("retail when new" in r for r in gate.rejection_reasons)
+
+
+def test_reviewed_products_still_use_the_star_floor() -> None:
+    gate = evaluate_stage1_gate(_base_good_deal(rating=3.9), load_config())
+    assert not gate.passed

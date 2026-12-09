@@ -31,6 +31,17 @@ class CandidateDeal:
     # Quality & Review Gate Inputs (Hard floor: rating >= 4.0, review_count >= 100)
     rating: float = 0.0
     review_count: int = 0
+
+    # Luxury quality basis. "reviews" uses the rating floor above; the others
+    # stand in for it when a product has no ratings (designer and pre-owned
+    # pieces): authorized_retailer | authenticated_resale |
+    # certified_refurbished | independent_retailer (needs quality_note).
+    quality_basis: str = "reviews"
+    item_condition: str = "new"  # new | pre_owned_authenticated | certified_refurbished
+    quality_note: str = ""
+    # typical_90d: typical_90d_price is the 90-day typical price.
+    # new_retail: typical_90d_price holds the retail price when new (pre-owned, refurbished).
+    price_basis: str = "typical_90d"
     durability_defect_flag: bool = False
     defect_notes: str = ""
 
@@ -102,8 +113,13 @@ class ScoredDeal:
             "list_msrp": self.candidate.list_msrp,
             "discount_vs_90d_pct": self.candidate.discount_vs_90d_pct,
             "is_fake_msrp": self.candidate.is_fake_msrp,
-            "rating": self.candidate.rating,
-            "review_count": self.candidate.review_count,
+            "rating": self.candidate.rating if self.candidate.rating > 0 else None,
+            "review_count": self.candidate.review_count if self.candidate.review_count > 0 else None,
+            "quality_basis": self.candidate.quality_basis,
+            "item_condition": self.candidate.item_condition,
+            "quality_note": self.candidate.quality_note or None,
+            "price_basis": self.candidate.price_basis,
+            "image_url": self.candidate.image_url,
             "commission_rate": self.candidate.commission_rate,
             "coupon_type": self.candidate.coupon_type,
             "passed_gate": self.gate.passed,

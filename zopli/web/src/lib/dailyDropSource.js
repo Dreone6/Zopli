@@ -2,6 +2,11 @@ import { supabase } from "./supabase";
 
 const AMAZON_TAG = import.meta.env.VITE_AMAZON_ASSOCIATE_TAG || "";
 
+const CONDITION_LABELS = {
+  pre_owned_authenticated: "Pre-owned, authenticated by the seller",
+  certified_refurbished: "Certified refurbished",
+};
+
 function asList(value) {
   return Array.isArray(value) ? value : [];
 }
@@ -91,7 +96,16 @@ export function mapDropRow(row) {
       : "Price checked today",
     priceSourceUrl: row.affiliate_url,
     priceCheckedOn: row.drop_date,
-    sourceNote: typical ? "Compared against its typical price over the last 90 days." : null,
+    sourceNote: typical
+      ? row.price_basis === "new_retail"
+        ? "Compared with the retail price when new."
+        : "Compared against its typical price over the last 90 days."
+      : null,
+    priceBasis: row.price_basis || "typical_90d",
+    itemCondition: row.item_condition || "new",
+    qualityBasis: row.quality_basis || "reviews",
+    qualityNote: row.quality_note || null,
+    conditionLabel: CONDITION_LABELS[row.item_condition] || null,
     editorialPros: editorial.pros,
     editorialCons: editorial.cons,
     vendorDescription: description,

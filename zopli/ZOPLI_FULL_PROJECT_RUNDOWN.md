@@ -42,7 +42,7 @@ Over this session we went from a raw Business Summit concept to a **complete, te
   - Silent binary quality floor (`rating >= 4.0`, `review_count >= 100`, `discount >= 20%`, blocks `Restricted` coupons) + 100-pt composite Z-Score + `-8 pt` soft category penalty.
   - 6 Affiliate & Merchant Connectors: `avantlink.py`, `impact.py`, `awin.py`, `cj.py`, `rakuten.py`, `shopify_public.py`, plus `reconcile_commissions.py`, `watchdog.py`, and `ops_concierge.py`.
   - **Verification:** **`11/11` pytest tests passing** (`engine/tests/test_engine.py`), **`0` warnings / `0` errors** on `oxlint`, clean Vite production build (`6.18 kB` gzip CSS, `112.05 kB` gzip JS).
-- **MCP Operations Server** ([mcp/zopli_mcp_server.py](file:///home/antigravity/zopli/mcp/zopli_mcp_server.py), [mcp_config.example.json](file:///home/antigravity/zopli/mcp/mcp_config.example.json)): Verified JSON-RPC 2.0 stdio server exposing 5 live ops tools + unified config for Stripe MCP, Supabase MCP, and Awin MCP.
+- **MCP Operations Server** ([mcp_server/zopli_mcp_server.py](file:///home/antigravity/zopli/mcp_server/zopli_mcp_server.py), [mcp_config.example.json](file:///home/antigravity/zopli/mcp_server/mcp_config.example.json)): Verified JSON-RPC 2.0 stdio server exposing 5 live ops tools + unified config for Stripe MCP, Supabase MCP, and Awin MCP.
 - **3 GitHub Actions Workflows** (`.github/workflows/`): `daily-discovery.yml` (02:00 AM EST), `live-watchdog.yml` (every 2 hours), and `ops-reconcile.yml` (04:00 AM EST).
 
 ---

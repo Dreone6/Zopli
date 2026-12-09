@@ -1,5 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "../lib/supabase";
+import ManualDropForm from "./ManualDropForm";
+
+const BASIS_LABEL = {
+  authorized_retailer: "Authorized retailer",
+  authenticated_resale: "Authenticated resale",
+  certified_refurbished: "Certified refurbished",
+  independent_retailer: "Independent retailer",
+};
 
 function money(value) {
   const n = Number(value);
@@ -75,6 +83,16 @@ export default function DailyApprovalPanel({ membershipGate }) {
     loadQueue();
   }
 
+  async function handleDiscard(candidate) {
+    const title = candidate.payload?.title || "this candidate";
+    if (!window.confirm(`Remove "${title}" from the queue?`)) return;
+    setBusyId(candidate.id);
+    const { error } = await supabase.rpc("admin_discard_candidate", { p_id: candidate.id });
+    setBusyId(null);
+    setNotice(error ? `Not removed: ${error.message}` : `Removed "${title}".`);
+    loadQueue();
+  }
+
   const autoMode = membershipGate?.unlocked === true;
 
   let body;
@@ -107,11 +125,17 @@ export default function DailyApprovalPanel({ membershipGate }) {
   } else if (loading) {
     body = <p>Loading candidates…</p>;
   } else if (candidates.length === 0) {
-    body = <p>No candidates waiting. The engine stages the next top 3 after its daily run.</p>;
+    body = (
+      <div>
+        <ManualDropForm onStaged={loadQueue} />
+        <p>No candidates waiting. The engine stages the next top 3 after its daily run, or add one by hand above.</p>
+      </div>
+    );
   } else {
     const target = candidates[0].target_date;
     body = (
       <div>
+        <ManualDropForm onStaged={loadQueue} />
         <p style={{ marginBottom: 12 }}>
           Candidates for <strong>{target}</strong>.{" "}
           {autoMode
@@ -124,8 +148,8 @@ export default function DailyApprovalPanel({ membershipGate }) {
               <tr>
                 <th>#</th>
                 <th>Product</th>
-                <th>Price / 90-day</th>
-                <th>Rating</th>
+                <th>Price / reference</th>
+                <th>Quality</th>
                 <th>Score</th>
                 <th>Decision</th>
               </tr>
@@ -152,10 +176,12 @@ export default function DailyApprovalPanel({ membershipGate }) {
                       <span style={{ color: "var(--z-green)" }}>(-{Math.round(Number(p.discount_vs_90d_pct) || 0)}%)</span>
                     </td>
                     <td>
-                      {p.rating} ({Number(p.review_count || 0).toLocaleString()})
+                      {p.rating != null
+                        ? `${p.rating} (${Number(p.review_count || 0).toLocaleString()})`
+                        : BASIS_LABEL[p.quality_basis] || "n/a"}
                     </td>
                     <td>
-                      <strong>{Number(c.final_z_score || 0).toFixed(1)}</strong>
+                      <strong>{c.final_z_score == null ? "Manual" : Number(c.final_z_score).toFixed(1)}</strong>
                     </td>
                     <td>
                       {c.status === "pending" ? (
@@ -169,9 +195,20 @@ export default function DailyApprovalPanel({ membershipGate }) {
                             disabled={busyId !== null}
                             onClick={() => handleApprove(c)}
                           >
-                            {busyId === c.id ? "Publishing…" : "Approve"}
+                            {busyId === c.id ? "Working…" : "Approve"}
                           </button>
                         )
+                      ) : null}
+                      {c.status === "pending" ? (
+                        <button
+                          type="button"
+                          className="z-btn-ghost"
+                          style={{ padding: "6px 12px", fontSize: 12.5, marginLeft: 6 }}
+                          disabled={busyId !== null}
+                          onClick={() => handleDiscard(c)}
+                        >
+                          Remove
+                        </button>
                       ) : (
                         <span className={c.status === "approved" ? "z-ship-pill" : "z-comp-tag"}>
                           {c.status === "approved" ? "Published" : "Declined"}

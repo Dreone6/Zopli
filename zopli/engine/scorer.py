@@ -1,8 +1,12 @@
 """ZOPLI Two-Stage Daily Deal Scoring Engine.
 
-Stage 1: Non-negotiable Binary Quality Gate (rating >= 4.0, reviews >= 100,
-         discount vs. 90d street median >= 20%, in stock, no Restricted coupon,
-         no systemic defect flags). High commission can NEVER override Stage 1.
+Stage 1: Non-negotiable Binary Quality Gate. Quality comes from one of:
+         reviews (rating >= 4.0, reviews >= 100), a brand-authorized retailer,
+         authenticated resale, certified refurbishment, or an independent
+         retailer with a disclosure note. Price: >= 20% below the 90-day typical
+         price, or >= 30% below retail-when-new for pre-owned and refurbished.
+         Also in stock, no Restricted coupon, no systemic defect flags.
+         High commission can NEVER override Stage 1.
 
 Stage 2: 100-Point Composite Z_score balancing subscriber value & bottom-line EPV,
          with a -8 pt soft consecutive-category penalty (never hard-blocking a >=90 gem).
@@ -25,20 +29,78 @@ def load_config(config_path: Path | None = None) -> dict[str, Any]:
         return yaml.safe_load(fh)
 
 
+EXPECTED_CONDITION = {
+    "authorized_retailer": "new",
+    "authenticated_resale": "pre_owned_authenticated",
+    "certified_refurbished": "certified_refurbished",
+    "independent_retailer": "new",
+}
+
+BASIS_QUALITY_SCORE = {
+    "authorized_retailer": 82.0,
+    "authenticated_resale": 76.0,
+    "certified_refurbished": 70.0,
+    "independent_retailer": 66.0,
+}
+
+
+def merchant_profile(merchant_name: str, cfg: dict[str, Any]) -> dict[str, Any] | None:
+    """Look up a retailer in config.yaml luxury_merchants (case-insensitive, by name or alias)."""
+    target = (merchant_name or "").strip().lower()
+    for entry in cfg.get("luxury_merchants", []):
+        names = [entry["name"], *entry.get("aliases", [])]
+        if any(target == n.lower() for n in names):
+            return entry
+    return None
+
+
+def apply_merchant_profile(candidate: CandidateDeal, cfg: dict[str, Any]) -> CandidateDeal:
+    """For feed items without ratings, take the quality basis from the retailer's config entry."""
+    profile = merchant_profile(candidate.merchant_name, cfg)
+    if not profile or (candidate.rating >= cfg["quality_gate"]["min_rating"] and candidate.review_count >= cfg["quality_gate"]["min_review_count"]):
+        return candidate
+    candidate.quality_basis = profile["quality_basis"]
+    candidate.item_condition = EXPECTED_CONDITION[profile["quality_basis"]]
+    if candidate.item_condition != "new":
+        candidate.price_basis = "new_retail"
+    if profile.get("disclosure") and not candidate.quality_note:
+        candidate.quality_note = profile["disclosure"]
+    return candidate
+
+
 def evaluate_stage1_gate(candidate: CandidateDeal, cfg: dict[str, Any]) -> GateResult:
     """Run hard eligibility rules protecting ZOPLI subscribers from low-quality or fake deals."""
     gate = cfg["quality_gate"]
     reasons: list[str] = []
 
-    if candidate.rating < gate["min_rating"]:
-        reasons.append(f"Rating {candidate.rating:.1f} below hard floor {gate['min_rating']:.1f}")
+    basis = candidate.quality_basis
+    if basis == "reviews":
+        if candidate.rating < gate["min_rating"]:
+            reasons.append(f"Rating {candidate.rating:.1f} below hard floor {gate['min_rating']:.1f}")
+        if candidate.review_count < gate["min_review_count"]:
+            reasons.append(f"Reviews ({candidate.review_count}) below hard floor {gate['min_review_count']}")
+    elif basis not in EXPECTED_CONDITION:
+        reasons.append(f"Unknown quality basis '{basis}'")
+    else:
+        listed = merchant_profile(candidate.merchant_name, cfg)
+        if not listed or listed.get("quality_basis") != basis:
+            reasons.append(f"{candidate.merchant_name} is not listed as {basis.replace('_', ' ')} in config.yaml")
+        if candidate.item_condition != EXPECTED_CONDITION[basis]:
+            reasons.append(f"Condition '{candidate.item_condition}' does not match {basis.replace('_', ' ')}")
+        if basis == "independent_retailer" and len(candidate.quality_note.strip()) < 20:
+            reasons.append("Independent retailer needs a disclosure note (not an authorized dealer, whose warranty)")
+        if candidate.rating and candidate.rating < gate["min_rating"]:
+            reasons.append(f"Rating {candidate.rating:.1f} below hard floor {gate['min_rating']:.1f}")
 
-    if candidate.review_count < gate["min_review_count"]:
-        reasons.append(f"Reviews ({candidate.review_count}) below hard floor {gate['min_review_count']}")
-
-    if candidate.discount_vs_90d_pct < gate["min_discount_vs_90d_pct"]:
+    if candidate.item_condition != "new" and candidate.price_basis != "new_retail":
+        reasons.append("Pre-owned and refurbished items must be priced against retail when new")
+    min_discount = (
+        gate["min_discount_vs_new_retail_pct"] if candidate.price_basis == "new_retail" else gate["min_discount_vs_90d_pct"]
+    )
+    if candidate.discount_vs_90d_pct < min_discount:
+        reference = "retail when new" if candidate.price_basis == "new_retail" else "90d median"
         reasons.append(
-            f"Real discount vs 90d median ({candidate.discount_vs_90d_pct:.1f}%) below {gate['min_discount_vs_90d_pct']:.1f}%"
+            f"Real discount vs {reference} ({candidate.discount_vs_90d_pct:.1f}%) below {min_discount:.1f}%"
         )
 
     if gate["require_in_stock"] and not candidate.in_stock:
@@ -104,10 +166,14 @@ def score_candidate(
     # 1. Price Advantage (25%): 40%+ verified discount vs 90d median = 100 pts
     v_price = min(100.0, max(0.0, candidate.discount_vs_90d_pct * 2.5))
 
-    # 2. Quality & Review Depth (20%): 4.0★ baseline (55 pts) -> 4.9★+ (90 pts) + up to 10 pts review-volume bonus
+    # 2. Quality & Review Depth (20%): 4.0★ baseline (55 pts) -> 4.9★+ (90 pts) + up to 10 pts review-volume bonus.
+    #    Without reviews, the retailer basis sets the score (authorized > resale > refurbished > independent).
     star_norm = min(1.0, max(0.0, (candidate.rating - 4.0) / 0.9))
-    volume_bonus = min(10.0, math.log10(max(100, candidate.review_count) / 100.0) * 6.5)
-    q_cred = min(100.0, 55.0 + (star_norm * 35.0) + volume_bonus)
+    if candidate.quality_basis == "reviews":
+        volume_bonus = min(10.0, math.log10(max(100, candidate.review_count) / 100.0) * 6.5)
+        q_cred = min(100.0, 55.0 + (star_norm * 35.0) + volume_bonus)
+    else:
+        q_cred = min(100.0, BASIS_QUALITY_SCORE.get(candidate.quality_basis, 60.0) + star_norm * 10.0)
 
     # 3. Purchase Demand & Search Momentum (20%)
     d_momentum = min(100.0, max(0.0, 0.5 * candidate.search_momentum_score + 0.5 * candidate.sales_rank_velocity_score))

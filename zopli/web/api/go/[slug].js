@@ -24,6 +24,22 @@ function appendSubId(baseUrl, network, subId) {
   return target.toString();
 }
 
+/**
+ * Sovrn Commerce backstop: for drops whose network is "sovrn", send the click
+ * through Sovrn's redirect so it earns at merchants Zopli is not approved with
+ * directly. Needs SOVRN_API_KEY (the site's public Commerce key). Without the
+ * key the shopper still lands on the product, unmonetized.
+ */
+function wrapSovrn(merchantUrl, subId) {
+  const key = process.env.SOVRN_API_KEY;
+  if (!key) return merchantUrl;
+  const wrapped = new URL("https://redirect.viglink.com");
+  wrapped.searchParams.set("key", key);
+  wrapped.searchParams.set("u", merchantUrl);
+  if (subId) wrapped.searchParams.set("cuid", subId.replace(/[^a-z0-9]/gi, "").slice(0, 32));
+  return wrapped.toString();
+}
+
 function goHome(res) {
   res.setHeader("Location", "/");
   return res.status(302).end();
@@ -65,7 +81,9 @@ export default async function handler(req, res) {
   try {
     const parsed = new URL(drop.affiliate_url);
     if (parsed.protocol !== "https:" || /(^|\.)amazon\./i.test(parsed.hostname)) return goHome(res);
-    finalUrl = appendSubId(drop.affiliate_url, drop.affiliate_network, subId);
+    finalUrl = /sovrn/i.test(drop.affiliate_network || "")
+      ? wrapSovrn(drop.affiliate_url, subId)
+      : appendSubId(drop.affiliate_url, drop.affiliate_network, subId);
   } catch {
     return goHome(res);
   }

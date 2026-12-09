@@ -16,7 +16,7 @@ from connectors.avantlink import AvantLinkConnector
 from connectors.impact import ImpactConnector
 from connectors.shopify_public import scan_shopify_store
 from models import CandidateDeal
-from scorer import load_config, rank_daily_shortlist
+from scorer import apply_merchant_profile, load_config, rank_daily_shortlist
 
 
 def build_demo_candidates() -> list[CandidateDeal]:
@@ -229,9 +229,9 @@ def collect_live_candidates(cfg: dict) -> list[CandidateDeal]:
 
     impact = ImpactConnector()
     if impact.is_configured:
-        for query, cat in [("power bank", "Smart Tech & Charging"), ("cookware", "Kitchen & Coffee")]:
+        for item in cfg.get("luxury_catalog_queries", []):
             try:
-                candidates.extend(impact.search_catalog_items(query=query, category=cat))
+                candidates.extend(impact.search_catalog_items(query=item["query"], category=item["category"]))
             except Exception:
                 continue
 
@@ -247,7 +247,9 @@ def collect_live_candidates(cfg: dict) -> list[CandidateDeal]:
             )
         )
 
-    return candidates
+    # Feed items from listed luxury retailers rarely carry ratings: take their
+    # quality basis from config so the gate can judge them.
+    return [apply_merchant_profile(c, cfg) for c in candidates]
 
 
 def main() -> None:

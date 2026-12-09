@@ -28,7 +28,7 @@ const MARQUEE_ITEMS = [
   "One Day",
   "One Deal",
   "One Surprise",
-  "Thoughtful Product Picks",
+  "Luxury for Less",
   "Direct Retailer Links",
   "Price Checked at Source",
 ];
@@ -197,6 +197,9 @@ export default function TodayPage({
                   <span className="z-rating-count">({drop.reviewCount.toLocaleString()} customer reviews)</span>
                 </div>}
 
+                {drop.conditionLabel && <p className="z-guest-note" style={{ marginTop: 0 }}><strong>{drop.conditionLabel}.</strong> Sold by {drop.merchantName}.</p>}
+                {drop.qualityNote && <p className="z-guest-note" style={{ marginTop: 0 }}>{drop.qualityNote}</p>}
+
                 <p className="z-hero-sub">{drop.subhead}</p>
 
                 {/* Crisp Airy Pricing & Embedded "Buy It Now" Module */}
@@ -204,7 +207,7 @@ export default function TodayPage({
                   <div className="z-price-row">
                     <div className="z-price-stack">
                       <span className="z-price-big">{priceIsFresh ? `$${drop.currentPrice.toFixed(2)}` : "See retailer"}</span>
-                      {priceIsFresh && <span className="z-price-was">${drop.listMsrp.toFixed(2)} retailer list</span>}
+                      {priceIsFresh && drop.listMsrp != null && <span className="z-price-was">${drop.listMsrp.toFixed(2)} {drop.priceBasis === "new_retail" ? "retail when new" : "retailer list"}</span>}
                       <span className="z-price-badge-inline">{priceIsFresh ? drop.priceBadge : "Price may have changed"}</span>
                     </div>
                     {hasPriceHistory && <button type="button" className="z-price-jump" onClick={scrollToPriceProof}>
@@ -387,8 +390,9 @@ export default function TodayPage({
                     {openAccordion === "shipping" && (
                       <div className="z-accordion-body">
                         <p>
-                          <strong>Direct Brand Fulfillment:</strong> Your order is processed and shipped directly by{" "}
-                          {drop.merchantName} with full manufacturer warranty coverage ({drop.merchantSaleNote}).
+                          <strong>Direct Retailer Fulfillment:</strong> Your order is processed and shipped by{" "}
+                          {drop.merchantName}, under its own return and warranty terms ({drop.merchantSaleNote}).
+                          {drop.qualityNote ? ` ${drop.qualityNote}` : ""}
                         </p>
                         <p style={{ marginBottom: 0 }}>
                           <strong>24-Hour Spotlight:</strong> Today’s ZOPLI feature rotates at Midnight EST. Prices and

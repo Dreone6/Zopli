@@ -8,13 +8,13 @@ export default function FirstDropSoon({ loading, subscribedEmail, onSubscribed, 
   return (
     <div className="z-container z-anim-enter">
       <section style={{ display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center", paddingTop: 56, paddingBottom: 32 }}>
-        <span className="z-eyebrow">One Day. One Deal. One Surprise.</span>
+        <span className="z-eyebrow">Luxury for less. One drop a day.</span>
         <h1 className="z-page-title">{loading ? "Unwrapping today’s drop…" : "The first drop is on its way."}</h1>
         {!loading && (
           <p className="z-page-sub" style={{ maxWidth: 620, margin: "12px auto 0" }}>
-            Every day, Zopli features one product worth owning at a price worth acting on. Each pick is checked
-            against its recent price history, must be well reviewed, and comes from a retailer with a clear return
-            policy. You buy directly from the retailer; no Zopli account is needed.
+            Luxury for less, one drop a day. Zopli features one designer piece or premium gadget at a price we
+            check against its real history: bags, watches, jewelry, fashion and top-tier tech from retailers that
+            stand behind what they sell. You buy directly from the retailer; no Zopli account is needed.
           </p>
         )}
       </section>
@@ -24,10 +24,11 @@ export default function FirstDropSoon({ loading, subscribedEmail, onSubscribed, 
           <section className="z-container" style={{ maxWidth: 860, margin: "0 auto 40px" }}>
             <h2 className="z-section-title" style={{ textAlign: "center" }}>How a pick makes the cut</h2>
             <ul style={{ lineHeight: 1.7, maxWidth: 640, margin: "12px auto 0" }}>
-              <li>At least 20% below its typical price over the last 90 days.</li>
-              <li>Rated 4.0 stars or higher, with at least 100 reviews.</li>
-              <li>From an established brand, sold by a retailer with a published return policy.</li>
-              <li>Categories: everyday carry and multi-tools, charging and smart tech, kitchen and coffee, outdoor and travel, workspace and hobby.</li>
+              <li>New items: at least 20% below their typical price over the last 90 days.</li>
+              <li>Pre-owned and refurbished items: at least 30% below the retail price when new.</li>
+              <li>Sold by an authorized retailer, an authenticated resale shop, or a certified refurbisher, or rated 4.0 stars or higher with at least 100 reviews.</li>
+              <li>If a seller is not an authorized dealer for the brand, the drop says so and names the warranty that applies.</li>
+              <li>Categories: designer bags and accessories, watches and jewelry, premium tech and audio, designer fashion and footwear, luxury home and kitchen, fragrance and grooming.</li>
             </ul>
             <p style={{ textAlign: "center", marginTop: 16, fontSize: 13.5, color: "var(--z-ink-muted)" }}>
               Zopli earns a commission from some retailers when you buy through our links. It never changes your price.

@@ -1,0 +1,263 @@
+import { useMemo, useState } from "react";
+import { supabase } from "../lib/supabase";
+
+/**
+ * Founder form: add a product by hand to the approval queue.
+ * The database (admin_stage_manual_candidate) runs the same checks as an
+ * engine pick and computes the discount itself; this form only collects input.
+ */
+
+export const DROP_CATEGORIES = [
+  "Designer Bags & Accessories",
+  "Watches & Jewelry",
+  "Premium Tech & Audio",
+  "Designer Fashion & Footwear",
+  "Luxury Home & Kitchen",
+  "Fragrance & Grooming",
+];
+
+const NETWORKS = ["impact", "cj", "awin", "rakuten", "avantlink", "partnerize", "flexoffers", "sovrn", "amazon", "direct"];
+
+// Mirrors luxury_merchants in engine/config.yaml.
+const RETAILER_BASIS = {
+  "The RealReal": "authenticated_resale",
+  FASHIONPHILE: "authenticated_resale",
+  Rebag: "authenticated_resale",
+  "Vestiaire Collective": "authenticated_resale",
+  Mytheresa: "authorized_retailer",
+  FARFETCH: "authorized_retailer",
+  "MR PORTER": "authorized_retailer",
+  "NET-A-PORTER": "authorized_retailer",
+  SSENSE: "authorized_retailer",
+  Nordstrom: "authorized_retailer",
+  "Nordstrom Rack": "authorized_retailer",
+  "Bloomingdale's": "authorized_retailer",
+  Wempe: "authorized_retailer",
+  "Blue Nile": "authorized_retailer",
+  "B&H Photo": "authorized_retailer",
+  DJI: "authorized_retailer",
+  Sonos: "authorized_retailer",
+  Bose: "authorized_retailer",
+  "Bang & Olufsen": "authorized_retailer",
+  Dyson: "authorized_retailer",
+  Samsung: "authorized_retailer",
+  "Back Market": "certified_refurbished",
+  Jomashop: "independent_retailer",
+  Ashford: "independent_retailer",
+  FragranceNet: "independent_retailer",
+  FragranceX: "independent_retailer",
+};
+
+const BASIS_OPTIONS = [
+  ["authorized_retailer", "Authorized retailer (new)"],
+  ["authenticated_resale", "Authenticated resale (pre-owned)"],
+  ["certified_refurbished", "Certified refurbished"],
+  ["independent_retailer", "Independent retailer (needs a note)"],
+  ["reviews", "Reviews: 4.0+ stars and 100+ reviews"],
+];
+
+const CONDITION_FOR_BASIS = {
+  authorized_retailer: "new",
+  independent_retailer: "new",
+  reviews: "new",
+  authenticated_resale: "pre_owned_authenticated",
+  certified_refurbished: "certified_refurbished",
+};
+
+function tomorrowInNewYork() {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit",
+  }).format(new Date(Date.now() + 24 * 60 * 60 * 1000));
+  return parts;
+}
+
+const EMPTY = {
+  date: tomorrowInNewYork(),
+  title: "",
+  brand: "",
+  merchant_name: "",
+  category: DROP_CATEGORIES[0],
+  affiliate_url: "",
+  affiliate_network: "impact",
+  image_url: "",
+  current_price: "",
+  typical_90d_price: "",
+  quality_basis: "authorized_retailer",
+  quality_note: "",
+  rating: "",
+  review_count: "",
+  promo_code: "",
+  pros: "",
+  cons: "",
+  vendor_description: "",
+};
+
+function Field({ label, hint, children }) {
+  return (
+    <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 13.5 }}>
+      <span style={{ fontWeight: 600 }}>{label}</span>
+      {children}
+      {hint && <span style={{ fontSize: 12, color: "var(--z-ink-muted)" }}>{hint}</span>}
+    </label>
+  );
+}
+
+export default function ManualDropForm({ onStaged }) {
+  const [open, setOpen] = useState(false);
+  const [form, setForm] = useState(EMPTY);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+
+  const condition = CONDITION_FOR_BASIS[form.quality_basis];
+  const isNew = condition === "new";
+  const discount = useMemo(() => {
+    const now = Number(form.current_price);
+    const ref = Number(form.typical_90d_price);
+    if (!now || !ref || ref <= 0) return null;
+    return Math.round(((ref - now) / ref) * 1000) / 10;
+  }, [form.current_price, form.typical_90d_price]);
+  const needed = isNew ? 20 : 30;
+
+  function set(key) {
+    return (e) => {
+      const value = e.target.value;
+      setForm((f) => {
+        const next = { ...f, [key]: value };
+        if (key === "merchant_name" && RETAILER_BASIS[value]) next.quality_basis = RETAILER_BASIS[value];
+        return next;
+      });
+    };
+  }
+
+  async function handleSubmit(e) {
+    e.preventDefault();
+    setBusy(true);
+    setMessage("");
+    const editorial = [
+      ...form.pros.split("\n").map((l) => l.trim()).filter(Boolean).map((l) => `+ ${l}`),
+      ...form.cons.split("\n").map((l) => l.trim()).filter(Boolean).map((l) => `- ${l}`),
+    ].join("\n");
+    const payload = {
+      title: form.title,
+      brand: form.brand,
+      merchant_name: form.merchant_name,
+      category: form.category,
+      affiliate_url: form.affiliate_url.trim(),
+      affiliate_network: form.affiliate_network,
+      image_url: form.image_url.trim(),
+      current_price: form.current_price,
+      typical_90d_price: form.typical_90d_price,
+      price_basis: isNew ? "typical_90d" : "new_retail",
+      item_condition: condition,
+      quality_basis: form.quality_basis,
+      quality_note: form.quality_note,
+      rating: form.rating,
+      review_count: form.review_count,
+      promo_code: form.promo_code,
+      vendor_description: form.vendor_description,
+      editorial_markdown: editorial,
+    };
+    const { error } = await supabase.rpc("admin_stage_manual_candidate", { p_date: form.date, p_payload: payload });
+    setBusy(false);
+    if (error) {
+      setMessage(`Not added: ${error.message}`);
+      return;
+    }
+    setMessage(`Added "${form.title}" to the queue for ${form.date}. Approve it below when you're ready.`);
+    setForm({ ...EMPTY, date: form.date });
+    if (onStaged) onStaged();
+  }
+
+  const input = { padding: "10px 12px", width: "100%" };
+
+  return (
+    <div style={{ margin: "8px 0 24px", padding: 16, border: "1px solid var(--z-line, #e5e5e5)", borderRadius: 12 }}>
+      <button type="button" className="z-btn-ghost" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
+        {open ? "Close" : "Add a product by hand"}
+      </button>
+      {open && (
+        <form onSubmit={handleSubmit} style={{ display: "grid", gap: 12, marginTop: 12, maxWidth: 640 }}>
+          <Field label="Drop date" hint="New York date the drop goes live.">
+            <input type="date" required value={form.date} onChange={set("date")} className="z-input" style={input} />
+          </Field>
+          <Field label="Product title">
+            <input required value={form.title} onChange={set("title")} className="z-input" style={input} placeholder="Louis Vuitton Neverfull MM" />
+          </Field>
+          <Field label="Brand">
+            <input required value={form.brand} onChange={set("brand")} className="z-input" style={input} />
+          </Field>
+          <Field label="Retailer" hint="Pick from the list to fill in the quality basis.">
+            <input required list="zopli-retailers" value={form.merchant_name} onChange={set("merchant_name")} className="z-input" style={input} />
+            <datalist id="zopli-retailers">
+              {Object.keys(RETAILER_BASIS).map((r) => <option key={r} value={r} />)}
+            </datalist>
+          </Field>
+          <Field label="Category">
+            <select value={form.category} onChange={set("category")} className="z-input" style={input}>
+              {DROP_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+            </select>
+          </Field>
+          <Field label="Product link (your affiliate link)" hint="Must start with https://">
+            <input required type="url" value={form.affiliate_url} onChange={set("affiliate_url")} className="z-input" style={input} />
+          </Field>
+          <Field label="Network">
+            <select value={form.affiliate_network} onChange={set("affiliate_network")} className="z-input" style={input}>
+              {NETWORKS.map((n) => <option key={n} value={n}>{n}</option>)}
+            </select>
+          </Field>
+          <Field label="Image link" hint="Use the retailer's product image URL.">
+            <input type="url" value={form.image_url} onChange={set("image_url")} className="z-input" style={input} />
+          </Field>
+          <Field label="Quality basis">
+            <select value={form.quality_basis} onChange={set("quality_basis")} className="z-input" style={input}>
+              {BASIS_OPTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            </select>
+          </Field>
+          {(form.quality_basis === "independent_retailer" || form.quality_basis === "authenticated_resale") && (
+            <Field
+              label="Note shown on the drop"
+              hint={form.quality_basis === "independent_retailer"
+                ? "Required: say the seller is not an authorized dealer and whose warranty applies."
+                : "Optional: condition details or how the seller authenticates."}
+            >
+              <textarea value={form.quality_note} onChange={set("quality_note")} className="z-input" style={{ ...input, minHeight: 70 }} />
+            </Field>
+          )}
+          {form.quality_basis === "reviews" && (
+            <div style={{ display: "grid", gap: 12, gridTemplateColumns: "1fr 1fr" }}>
+              <Field label="Rating"><input inputMode="decimal" value={form.rating} onChange={set("rating")} className="z-input" style={input} placeholder="4.6" /></Field>
+              <Field label="Reviews"><input inputMode="numeric" value={form.review_count} onChange={set("review_count")} className="z-input" style={input} placeholder="850" /></Field>
+            </div>
+          )}
+          <div style={{ display: "grid", gap: 12, gridTemplateColumns: "1fr 1fr" }}>
+            <Field label="Today's price ($)">
+              <input required inputMode="decimal" value={form.current_price} onChange={set("current_price")} className="z-input" style={input} />
+            </Field>
+            <Field label={isNew ? "Typical 90-day price ($)" : "Retail price when new ($)"}>
+              <input required inputMode="decimal" value={form.typical_90d_price} onChange={set("typical_90d_price")} className="z-input" style={input} />
+            </Field>
+          </div>
+          {discount !== null && (
+            <p style={{ margin: 0, fontSize: 13.5, color: discount >= needed ? "var(--z-green)" : "var(--z-red, #b42318)" }}>
+              {discount}% below {isNew ? "the typical price" : "retail when new"} ({needed}% needed).
+            </p>
+          )}
+          <Field label="Promo code (optional)">
+            <input value={form.promo_code} onChange={set("promo_code")} className="z-input" style={input} />
+          </Field>
+          <Field label="Why you might want it" hint="One reason per line.">
+            <textarea value={form.pros} onChange={set("pros")} className="z-input" style={{ ...input, minHeight: 70 }} />
+          </Field>
+          <Field label="Why you might skip it" hint="One reason per line. Be honest; it builds trust.">
+            <textarea value={form.cons} onChange={set("cons")} className="z-input" style={{ ...input, minHeight: 70 }} />
+          </Field>
+          <Field label="Description" hint="First paragraph becomes the subhead. Separate paragraphs with a blank line.">
+            <textarea value={form.vendor_description} onChange={set("vendor_description")} className="z-input" style={{ ...input, minHeight: 90 }} />
+          </Field>
+          <button type="submit" className="z-btn-orange" disabled={busy}>{busy ? "Checking…" : "Add to the queue"}</button>
+        </form>
+      )}
+      {message && <p style={{ marginTop: 10 }}>{message}</p>}
+    </div>
+  );
+}

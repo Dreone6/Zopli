@@ -5,12 +5,15 @@ quality_gate:
   min_rating: 4.0
   min_review_count: 100
   min_discount_vs_90d_pct: 20.0
+  # Pre-owned and refurbished items compare against the retail price when new.
+  min_discount_vs_new_retail_pct: 30.0
   min_merchant_trust_score: 0.80
   require_in_stock: true
   block_restricted_coupons: true
   max_estimated_return_rate: 0.12
-  min_price_usd: 25.0
-  max_price_usd: 600.0
+  # Luxury lane (December 9, 2026): premium goods, sometimes high-ticket.
+  min_price_usd: 75.0
+  max_price_usd: 7500.0
 
 scoring_weights:
   # Stage 2 Composite Z_score (sums to 1.00)
@@ -37,12 +40,75 @@ watchdog:
   max_price_drift_pct: 2.0
   timeout_seconds: 12.0
 
+# Positioning (December 9, 2026): high-quality luxury goods and premium
+# electronics at a real discount. Must match daily_drops_category_check.
 core_categories:
+  - "Designer Bags & Accessories"
+  - "Watches & Jewelry"
+  - "Premium Tech & Audio"
+  - "Designer Fashion & Footwear"
+  - "Luxury Home & Kitchen"
+  - "Fragrance & Grooming"
+
+# Earlier lanes, still accepted by the database for older drops.
+legacy_categories:
   - "EDC & Multi-Tools"
   - "Smart Tech & Charging"
   - "Kitchen & Coffee"
   - "Outdoor & Travel"
   - "Workspace & Hobby"
+
+# Retailers whose listings can pass the quality gate without star ratings.
+# quality_basis: authorized_retailer | authenticated_resale |
+#   certified_refurbished | independent_retailer
+# Independent retailers sell genuine goods but are not authorized dealers for
+# every brand; their drops carry the disclosure below on the product page.
+# Add a retailer here only after checking how it sources and authenticates.
+luxury_merchants:
+  - { name: "The RealReal", quality_basis: authenticated_resale }
+  - { name: "FASHIONPHILE", aliases: ["Fashionphile"], quality_basis: authenticated_resale }
+  - { name: "Rebag", quality_basis: authenticated_resale }
+  - { name: "Vestiaire Collective", quality_basis: authenticated_resale }
+  - { name: "Mytheresa", quality_basis: authorized_retailer }
+  - { name: "FARFETCH", aliases: ["Farfetch"], quality_basis: authorized_retailer }
+  - { name: "MR PORTER", aliases: ["Mr Porter"], quality_basis: authorized_retailer }
+  - { name: "NET-A-PORTER", aliases: ["Net-a-Porter"], quality_basis: authorized_retailer }
+  - { name: "SSENSE", quality_basis: authorized_retailer }
+  - { name: "Nordstrom", quality_basis: authorized_retailer }
+  - { name: "Nordstrom Rack", quality_basis: authorized_retailer }
+  - { name: "Bloomingdale's", aliases: ["Bloomingdales"], quality_basis: authorized_retailer }
+  - { name: "Wempe", quality_basis: authorized_retailer }
+  - { name: "Blue Nile", quality_basis: authorized_retailer }
+  - { name: "B&H Photo", aliases: ["B&H Photo Video", "B&H"], quality_basis: authorized_retailer }
+  - { name: "DJI", aliases: ["DJI Store"], quality_basis: authorized_retailer }
+  - { name: "Sonos", quality_basis: authorized_retailer }
+  - { name: "Bose", quality_basis: authorized_retailer }
+  - { name: "Bang & Olufsen", quality_basis: authorized_retailer }
+  - { name: "Dyson", quality_basis: authorized_retailer }
+  - { name: "Samsung", quality_basis: authorized_retailer }
+  - { name: "Back Market", quality_basis: certified_refurbished }
+  - name: "Jomashop"
+    quality_basis: independent_retailer
+    disclosure: "Sold by Jomashop, an independent retailer that is not an authorized dealer for every brand it carries. Jomashop provides its own warranty in place of the manufacturer's."
+  - name: "Ashford"
+    quality_basis: independent_retailer
+    disclosure: "Sold by Ashford, an independent retailer that is not an authorized dealer for every brand it carries. Check the listing for its warranty terms."
+  - name: "FragranceNet"
+    quality_basis: independent_retailer
+    disclosure: "Sold by FragranceNet, a discount retailer that is not an authorized seller for every brand it carries. Check the listing for its return terms."
+  - name: "FragranceX"
+    quality_basis: independent_retailer
+    disclosure: "Sold by FragranceX, a discount retailer that is not an authorized seller for every brand it carries. Check the listing for its return terms."
+
+# Searches run against network catalogs that support keyword search (Impact today).
+luxury_catalog_queries:
+  - { query: "designer handbag", category: "Designer Bags & Accessories" }
+  - { query: "luxury watch", category: "Watches & Jewelry" }
+  - { query: "fine jewelry", category: "Watches & Jewelry" }
+  - { query: "noise cancelling headphones", category: "Premium Tech & Audio" }
+  - { query: "camera", category: "Premium Tech & Audio" }
+  - { query: "designer sneakers", category: "Designer Fashion & Footwear" }
+  - { query: "espresso machine", category: "Luxury Home & Kitchen" }
 
 # Free public Shopify /products.json stores monitored during Phase 1 validation
 shopify_public_watch:

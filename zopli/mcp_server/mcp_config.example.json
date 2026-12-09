@@ -2,7 +2,7 @@
   "mcpServers": {
     "zopli-ops": {
       "command": "python3",
-      "args": ["/home/antigravity/zopli/mcp/zopli_mcp_server.py"],
+      "args": ["/home/antigravity/zopli/mcp_server/zopli_mcp_server.py"],
       "env": {
         "AVANTLINK_AFFILIATE_ID": "${AVANTLINK_AFFILIATE_ID}",
         "AVANTLINK_WEBSITE_ID": "${AVANTLINK_WEBSITE_ID}",

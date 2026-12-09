@@ -1,54 +1,101 @@
 import { useState } from "react";
 import { submitSubscriberEmail } from "../lib/storage";
+import { supabase } from "../lib/supabase";
 import { ZopliArrowRightIcon, ZopliCheckBadgeIcon } from "./ZopliIcons";
 
+function cameBackConfirmed() {
+  try {
+    return new URLSearchParams(window.location.search).get("confirmed") === "1";
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Daily email signup. The address is saved, then Supabase Auth sends a
+ * confirmation link. Only confirmed addresses get the daily email and count
+ * toward the 500-subscriber milestone (see the guest checkout migration).
+ */
 export default function EmailCapture({ subscribedEmail, onSubscribed, navigate }) {
   const [email, setEmail] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
+  const [confirmed] = useState(cameBackConfirmed);
 
   async function handleSubmit(e) {
     e.preventDefault();
-    const cleaned = email.trim();
+    const cleaned = email.trim().toLowerCase();
     if (!cleaned || !cleaned.includes("@") || submitting) return;
     setSubmitting(true);
+    setError("");
     const updated = await submitSubscriberEmail(cleaned, "today_page");
+    if (supabase) {
+      const { error: authError } = await supabase.auth.signInWithOtp({
+        email: cleaned,
+        options: { emailRedirectTo: `${window.location.origin}/?confirmed=1`, shouldCreateUser: true },
+      });
+      if (authError) {
+        setError("We saved your address but could not send the confirmation email. Please try again in a few minutes.");
+        setSubmitting(false);
+        return;
+      }
+    }
     onSubscribed(updated);
     setEmail("");
     setSubmitting(false);
   }
 
-  if (!import.meta.env.DEV) return <section className="z-email-panel" id="email-capture-box"><div className="z-email-inner"><h2 className="z-email-title">Daily deal alerts</h2><p>Daily email alerts are coming soon. Until then, check zopli.io each morning for the day’s pick.</p></div></section>;
+  if (!supabase && !import.meta.env.DEV) {
+    return (
+      <section className="z-email-panel" id="email-capture-box">
+        <div className="z-email-inner">
+          <h2 className="z-email-title">Daily drop email</h2>
+          <p>Email signup is temporarily unavailable. Check zopli.io each morning for the day’s pick.</p>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section className="z-email-panel" id="email-capture-box" aria-labelledby="email-capture-heading">
       <div className="z-email-inner">
         <div className="z-email-copy">
-          <span className="z-eyebrow-sky">Daily 7:00 AM EST Reveal</span>
+          <span className="z-eyebrow-sky">Every morning, around 7 AM Eastern</span>
           <h2 id="email-capture-heading" className="z-email-title">
-            Don’t miss tomorrow’s surprise.
+            Get tomorrow’s luxury drop by email.
           </h2>
           <p className="z-email-sub">
-            One thoughtfully vetted product at an exceptional price every morning. Clean, quick, and easy to unsubscribe
-            anytime.
+            One designer piece or premium gadget at a checked price, once a day. Confirm your address from the email
+            we send, and unsubscribe with one click anytime.
           </p>
         </div>
 
         <div className="z-email-action">
-          {subscribedEmail ? (
+          {confirmed ? (
             <div className="z-email-confirmed">
               <ZopliCheckBadgeIcon size={20} />
               <div>
-                <strong>You’re on the list ({subscribedEmail})</strong>
+                <strong>You’re confirmed.</strong>
                 <p style={{ margin: "3px 0 0", fontSize: 13.5, color: "var(--z-ink-secondary)" }}>
-                  Watch for tomorrow’s drop at 7:00 AM EST — or open your{" "}
-                  <button
-                    type="button"
-                    className="z-inline-link"
-                    onClick={() => navigate && navigate("/portal")}
-                  >
-                    Member Portal
-                  </button>{" "}
-                  to track saved items.
+                  The daily drop arrives around 7 AM Eastern.
+                </p>
+              </div>
+            </div>
+          ) : subscribedEmail ? (
+            <div className="z-email-confirmed">
+              <ZopliCheckBadgeIcon size={20} />
+              <div>
+                <strong>Check your inbox ({subscribedEmail})</strong>
+                <p style={{ margin: "3px 0 0", fontSize: 13.5, color: "var(--z-ink-secondary)" }}>
+                  Tap the link in the email from Zopli to confirm. Daily drops start after you confirm.
+                  {import.meta.env.DEV && navigate && (
+                    <>
+                      {" "}
+                      <button type="button" className="z-inline-link" onClick={() => navigate("/portal")}>
+                        Member Portal
+                      </button>
+                    </>
+                  )}
                 </p>
               </div>
             </div>
@@ -65,11 +112,12 @@ export default function EmailCapture({ subscribedEmail, onSubscribed, navigate }
                 aria-label="Email address for daily ZOPLI drop"
               />
               <button type="submit" id="zopli-email-submit" className="z-btn-orange" disabled={submitting}>
-                <span>{submitting ? "Joining..." : "Send Tomorrow’s Drop"}</span>
+                <span>{submitting ? "Sending…" : "Email Me Each Drop"}</span>
                 <ZopliArrowRightIcon size={16} />
               </button>
             </form>
           )}
+          {error && <p style={{ marginTop: 8, fontSize: 13.5, color: "var(--z-red, #b42318)" }}>{error}</p>}
         </div>
       </div>
     </section>

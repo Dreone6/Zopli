@@ -5,7 +5,7 @@ Affiliate Commission Reconciler, and Support Concierge Agent as standard MCP too
 compatible with Claude Desktop, Cursor, Antigravity, and automated agent runners.
 
 Run standalone test:
-  echo '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | python3 mcp/zopli_mcp_server.py
+  echo '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | python3 mcp_server/zopli_mcp_server.py
 """
 
 from __future__ import annotations

@@ -4,11 +4,11 @@ import { ZopliCloseIcon } from "./ZopliIcons";
 const COMPLIANCE_DOCS = {
   disclosure: {
     title: "Editorial & Partner Disclosure",
-    body: "ZOPLI curates one daily product offer from authorized merchants and brand stores. Purchases are completed and fulfilled directly by the featured merchant. Some outbound links are affiliate links: Zopli may earn a commission when you buy through them, at no additional cost to you, and it never affects which product we feature. As an Amazon Associate, Zopli earns from qualifying purchases.",
+    body: "ZOPLI curates one daily product offer from authorized retailers, brand stores, authenticated resale shops and certified refurbishers. When a seller is not an authorized dealer for the brand, the drop says so and names the warranty that applies. Purchases are completed and fulfilled directly by the featured merchant. Some outbound links are affiliate links: Zopli may earn a commission when you buy through them, at no additional cost to you, and it never affects which product we feature. As an Amazon Associate, Zopli earns from qualifying purchases.",
   },
   privacy: {
     title: "Privacy Policy",
-    body: "We collect only the email address you choose to share for daily drop alerts or your Member Portal, along with anonymous click tokens used to sync your saved items and purchase history. We never sell personal contact lists to third parties. Unsubscribe or request deletion anytime via support@zopli.io.",
+    body: "We collect only the email address you choose to share for daily drop alerts or your Member Portal, along with anonymous click tokens used to sync your saved items and purchase history. Daily emails are delivered through our email provider (Resend) and every email has a one-click unsubscribe link. We measure page visits with Vercel Web Analytics, which uses no cookies and reports only aggregate counts. We never sell personal contact lists to third parties. Unsubscribe or request deletion anytime via support@zopli.io.",
   },
   terms: {
     title: "Terms of Use",
@@ -28,8 +28,8 @@ export default function Footer({ navigate }) {
           <div className="z-footer-brand">
             <img src="/images/zopli-wordmark.png" alt="ZOPLI" className="z-footer-logo" />
             <p className="z-footer-copy">
-              One extraordinary product. One exceptional offer. Every 24 hours. We curate the highest quality available
-              at the best daily deals.
+              Luxury for less, one drop a day. Designer pieces and premium tech from retailers that stand behind what
+              they sell, at prices we check.
             </p>
           </div>
 
