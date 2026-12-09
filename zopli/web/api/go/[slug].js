@@ -7,6 +7,8 @@
  * through here; the site links to Amazon directly.
  */
 
+import { awinDeepLink, isTrackedLink, normalizeDomain } from "../_lib/awin.js";
+
 const SUB_ID_PARAM = [
   ["impact", "subId1"],
   ["avantlink", "ctc"],
@@ -41,6 +43,35 @@ function wrapSovrn(merchantUrl, subId) {
   wrapped.searchParams.set("u", merchantUrl);
   if (subId) wrapped.searchParams.set("cuid", subId.replace(/[^a-z0-9]/gi, "").slice(0, 32));
   return wrapped.toString();
+}
+
+/** Advertiser id of a joined Awin programme for this host, or null. */
+async function findAwinProgramme(supabaseUrl, hostname) {
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const host = normalizeDomain(hostname);
+  if (!serviceKey || !process.env.AWIN_PUBLISHER_ID || !host) return null;
+  const parts = host.split(".");
+  const candidates = [];
+  for (let i = 0; i < parts.length - 1; i++) candidates.push(parts.slice(i).join("."));
+  try {
+    const r = await fetch(
+      `${supabaseUrl}/rest/v1/awin_programmes?relationship=eq.joined&domains=ov.{${candidates.map((c) => `"${c}"`).join(",")}}` +
+        "&select=advertiser_id,domains&limit=5",
+      { headers: keyHeaders(serviceKey) }
+    );
+    if (!r.ok) return null;
+    const rows = await r.json();
+    // Most specific domain wins (shop.brand.com over brand.com).
+    let best = null;
+    for (const row of rows) {
+      for (const d of row.domains || []) {
+        if (candidates.includes(d) && (!best || d.length > best.len)) best = { id: row.advertiser_id, len: d.length };
+      }
+    }
+    return best ? best.id : null;
+  } catch {
+    return null;
+  }
 }
 
 function goHome(res) {
@@ -87,12 +118,20 @@ export default async function handler(req, res) {
   if (!drop || !drop.affiliate_url) return goHome(res);
 
   let finalUrl;
+  let network = drop.affiliate_network;
   try {
     const parsed = new URL(drop.affiliate_url);
     if (parsed.protocol !== "https:" || /(^|\.)amazon\./i.test(parsed.hostname)) return goHome(res);
-    finalUrl = /sovrn/i.test(drop.affiliate_network || "")
-      ? wrapSovrn(drop.affiliate_url, subId)
-      : appendSubId(drop.affiliate_url, drop.affiliate_network, subId);
+    // A store that approved Zopli on Awin earns through Awin first.
+    const awin = isTrackedLink(parsed.hostname) ? null : await findAwinProgramme(supabaseUrl, parsed.hostname);
+    if (awin) {
+      finalUrl = awinDeepLink({ advertiserId: awin, publisherId: process.env.AWIN_PUBLISHER_ID, url: drop.affiliate_url, clickref: subId });
+      network = "awin";
+    } else {
+      finalUrl = /sovrn/i.test(drop.affiliate_network || "")
+        ? wrapSovrn(drop.affiliate_url, subId)
+        : appendSubId(drop.affiliate_url, drop.affiliate_network, subId);
+    }
   } catch {
     return goHome(res);
   }
@@ -105,7 +144,7 @@ export default async function handler(req, res) {
         drop_id: drop.id,
         drop_slug: slug,
         merchant_name: drop.merchant_name,
-        affiliate_network: drop.affiliate_network,
+        affiliate_network: network,
         member_sub_id: subId,
         cta_slot: "buy_it_now",
       }),

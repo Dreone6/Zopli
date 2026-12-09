@@ -91,6 +91,10 @@
     {
       "path": "/api/cron/daily-email",
       "schedule": "0 12 * * *"
+    },
+    {
+      "path": "/api/awin/status",
+      "schedule": "13 10 * * *"
     }
   ],
   "functions": {
