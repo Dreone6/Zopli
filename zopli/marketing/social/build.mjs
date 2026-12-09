@@ -9,7 +9,7 @@ const T = THEMES;
 // ---------- Single-image posts (1080x1350) ----------
 const strike = el("div", { flexDirection: "column", gap: 24 },
   el("div", { fontFamily: "Jakarta", fontWeight: 800, fontSize: 150, color: GREY, textDecoration: "line-through" }, "40% off"),
-  el("div", { alignSelf: "flex-start", backgroundColor: ORANGE, color: INK, borderRadius: 999, padding: "18px 44px", fontFamily: "Jakarta", fontWeight: 800, fontSize: 92 }, "You save $1,407"));
+  el("div", { alignSelf: "flex-start", backgroundColor: ORANGE, color: INK, borderRadius: 999, padding: "18px 44px", fontFamily: "Jakarta", fontWeight: 800, fontSize: 92 }, "You save $1,497"));
 
 const inbox = el("div", { flexDirection: "column", backgroundColor: WHITE, borderRadius: 36, padding: 40, gap: 18, border: "3px solid #E4E7EC" },
   el("div", { alignItems: "center", gap: 22 },

@@ -78,8 +78,8 @@ ev("2026-12-18","Post","Showpiece Friday explained","Every Friday. One big one."
 ev("2026-12-19","Reel","Why I started Zopli","I'm Dre. Here's why Zopli exists.","Dre to camera in Miami, 20 to 30 seconds.",
    "I'm Dre, founder of Zopli, in Miami. I built Zopli because finding a real deal on something good takes hours of scrolling. So I do the scrolling, and you get one great deal a day.",
    "Why I started Zopli #shorts")
-ev("2026-12-20","Post","Dollars beat percentages","40% off what?","Graphic: \"40% off\" crossed out, \"You save $1,407\" in big type.",
-   "Percent off can hide a small saving. That's why every Zopli drop leads with the dollars: \"You save $1,407\" tells you exactly what stays in your pocket.")
+ev("2026-12-20","Post","Dollars beat percentages","40% off what?","Graphic: \"40% off\" crossed out, \"You save $1,497\" in big type.",
+   "Percent off can hide a small saving. That's why every Zopli drop leads with the dollars: \"You save $1,497\" tells you exactly what stays in your pocket.")
 ev("2026-12-21","Reel","Behind the scenes: checking a price","What I check before a drop goes live.","Screen recording: opening the store listing and checking the price and stock.",
    "Behind the scenes: before a drop goes live, I open the store's own listing and check the price and stock that day. If the price moved, the drop gets updated or swapped.",
    "What I check before every Zopli drop #shorts")
