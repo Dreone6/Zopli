@@ -8,7 +8,7 @@ const COMPLIANCE_DOCS = {
   },
   privacy: {
     title: "Privacy Policy",
-    body: "We collect only the email address you choose to share for daily drop alerts or your Member Portal, along with anonymous click tokens used to sync your saved items and purchase history. Daily emails are delivered through our email provider (Resend) and every email has a one-click unsubscribe link. We measure page visits with Vercel Web Analytics, which uses no cookies and reports only aggregate counts. We never sell personal contact lists to third parties. Unsubscribe or request deletion anytime via support@zopli.io.",
+    body: "We collect only the email address you choose to share for daily drop alerts or your Member Portal. Links in our emails carry a click token tied to your subscription, so when a store reports a sale through one of our links we can see which drop you bought and the order amount. You pay the store directly: Zopli never sees or stores your card, billing address or shipping address. Your email is kept in an access-controlled database, every page is served over an encrypted (HTTPS) connection, and only the founder account can view subscriber data. Daily emails are delivered through our email provider (Resend) and every email has a one-click unsubscribe link. We measure page visits with Vercel Web Analytics, which uses no cookies and reports only aggregate counts. We never sell or rent your email address. Unsubscribe or request deletion anytime via support@zopli.io.",
   },
   terms: {
     title: "Terms of Use",
@@ -65,6 +65,13 @@ export default function Footer({ navigate }) {
             )}
           </div>
         </div>
+
+        <ul className="z-trust-strip" aria-label="How Zopli keeps you safe">
+          <li>Encrypted connection on every page</li>
+          <li>We never see your card: you pay the store directly</li>
+          <li>New items only, from authorized retailers</li>
+          <li>Your email is never sold; unsubscribe in one click</li>
+        </ul>
 
         <div className="z-footer-bottom">
           <span>© {CURRENT_YEAR} ZOPLI · Zopli.io</span>

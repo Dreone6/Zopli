@@ -2283,3 +2283,42 @@ a {
   color: var(--z-ink-secondary);
   margin: 4px 0 0;
 }
+
+/* Trust strip: plain statements of what Zopli actually does. No third-party seals. */
+.z-trust-strip {
+  list-style: none;
+  margin: 24px 0 0;
+  padding: 16px 0 0;
+  border-top: 1px solid var(--z-border);
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px 20px;
+  font-size: 13px;
+  color: var(--z-ink-secondary);
+}
+.z-trust-strip li {
+  position: relative;
+  padding-left: 22px;
+}
+.z-trust-strip li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--z-green-soft);
+  border: 1.5px solid var(--z-green);
+}
+.z-trust-strip li::after {
+  content: "";
+  position: absolute;
+  left: 5px;
+  top: 5px;
+  width: 3px;
+  height: 6px;
+  border: solid var(--z-green);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}

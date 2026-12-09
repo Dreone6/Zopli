@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "../lib/supabase";
 import ManualDropForm from "./ManualDropForm";
+import AdminMetricsPanel from "./AdminMetricsPanel";
 
 const BASIS_LABEL = {
   authorized_retailer: "Authorized retailer",
@@ -42,6 +43,9 @@ export default function DailyApprovalPanel({ membershipGate }) {
   const [session, setSession] = useState(null);
   const [isAdmin, setIsAdmin] = useState(null);
   const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [authBusy, setAuthBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [candidates, setCandidates] = useState([]);
   const [busyId, setBusyId] = useState(null);
@@ -81,15 +85,50 @@ export default function DailyApprovalPanel({ membershipGate }) {
     });
   }, [session, loadQueue]);
 
-  async function handleSendLink(e) {
+  // Email + password is the everyday sign-in; the session is saved in this
+  // browser and refreshes itself, so it stays signed in until "Sign out".
+  async function handlePasswordSignIn(e) {
     e.preventDefault();
     const clean = email.trim().toLowerCase();
-    if (!clean) return;
+    if (!clean || !password) return;
+    setAuthBusy(true);
+    const { error } = await supabase.auth.signInWithPassword({ email: clean, password });
+    setAuthBusy(false);
+    if (error) setNotice("That email and password don't match. Use the email link below if you haven't set a password yet.");
+    else {
+      setPassword("");
+      setNotice("");
+    }
+  }
+
+  // One-time path: first sign-in (to set a password) or a forgotten password.
+  async function handleSendLink() {
+    const clean = email.trim().toLowerCase();
+    if (!clean) {
+      setNotice("Type your email first.");
+      return;
+    }
     const { error } = await supabase.auth.signInWithOtp({
       email: clean,
-      options: { emailRedirectTo: `${window.location.origin}/admin` },
+      options: { emailRedirectTo: `${window.location.origin}/admin`, shouldCreateUser: false },
     });
-    setNotice(error ? error.message : `Sign-in link sent to ${clean}.`);
+    setNotice(error ? error.message : `Sign-in link sent to ${clean}. Open it in this same browser, then set a password.`);
+  }
+
+  async function handleSetPassword(e) {
+    e.preventDefault();
+    if (newPassword.length < 10) {
+      setNotice("Use at least 10 characters.");
+      return;
+    }
+    setAuthBusy(true);
+    const { error } = await supabase.auth.updateUser({ password: newPassword, data: { password_set: true } });
+    setAuthBusy(false);
+    if (error) setNotice(`Password not saved: ${error.message}`);
+    else {
+      setNewPassword("");
+      setNotice("Password saved. From now on, sign in with your email and this password.");
+    }
   }
 
   async function handleApprove(candidate) {
@@ -121,18 +160,39 @@ export default function DailyApprovalPanel({ membershipGate }) {
     body = <p>Supabase is not configured for this deployment.</p>;
   } else if (!session) {
     body = (
-      <form onSubmit={handleSendLink} style={{ display: "flex", gap: 8, flexWrap: "wrap", maxWidth: 520 }}>
-        <input
-          type="email"
-          required
-          placeholder="Founder email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          className="z-input"
-          style={{ flex: 1, minWidth: 220, padding: "10px 12px" }}
-        />
-        <button type="submit" className="z-btn-orange">Email me a sign-in link</button>
-      </form>
+      <div style={{ maxWidth: 420 }}>
+        <form onSubmit={handlePasswordSignIn} style={{ display: "grid", gap: 10 }}>
+          <input
+            type="email"
+            name="username"
+            autoComplete="username"
+            required
+            placeholder="Email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            className="z-input"
+            style={{ padding: "10px 12px" }}
+          />
+          <input
+            type="password"
+            name="password"
+            autoComplete="current-password"
+            required
+            placeholder="Password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            className="z-input"
+            style={{ padding: "10px 12px" }}
+          />
+          <button type="submit" className="z-btn-orange" disabled={authBusy}>
+            {authBusy ? "Signing in…" : "Sign in"}
+          </button>
+        </form>
+        <p style={{ marginTop: 14, fontSize: 13.5, color: "var(--z-ink-secondary)" }}>
+          First time, or forgot your password?{" "}
+          <button type="button" className="z-legal-link" onClick={handleSendLink}>Email me a one-time link</button>
+        </p>
+      </div>
     );
   } else if (isAdmin === null) {
     body = <p>Checking access…</p>;
@@ -267,8 +327,36 @@ export default function DailyApprovalPanel({ membershipGate }) {
 
   return (
     <section className="z-container z-anim-enter" style={{ paddingTop: 32, paddingBottom: 48 }}>
-      <span className="z-eyebrow">Founder</span>
-      <h1 className="z-section-title">Daily drop approval</h1>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, flexWrap: "wrap" }}>
+        <div>
+          <span className="z-eyebrow">Founder</span>
+          <h1 className="z-section-title">{isAdmin ? "Dashboard" : "Founder sign-in"}</h1>
+        </div>
+        {session && (
+          <button type="button" className="z-btn-ghost" style={{ padding: "6px 12px", fontSize: 13 }} onClick={() => supabase.auth.signOut()}>
+            Sign out
+          </button>
+        )}
+      </div>
+      {isAdmin && !session?.user?.user_metadata?.password_set && (
+        <form onSubmit={handleSetPassword} className="z-section" style={{ marginTop: 0, marginBottom: 20, display: "grid", gap: 10, maxWidth: 520 }}>
+          <strong>Set a password so you never need the email link again</strong>
+          <input type="email" name="username" autoComplete="username" value={session.user.email} readOnly hidden />
+          <input
+            type="password"
+            name="new-password"
+            autoComplete="new-password"
+            placeholder="New password, 10 characters or more"
+            value={newPassword}
+            onChange={(e) => setNewPassword(e.target.value)}
+            className="z-input"
+            style={{ padding: "10px 12px" }}
+          />
+          <button type="submit" className="z-btn-orange" disabled={authBusy}>Save password</button>
+        </form>
+      )}
+      {isAdmin && <AdminMetricsPanel />}
+      {isAdmin && <h2 style={{ fontSize: 20, margin: "8px 0 12px" }}>Daily drop approval</h2>}
       {body}
       {notice && <p style={{ marginTop: 12 }}>{notice}</p>}
     </section>
