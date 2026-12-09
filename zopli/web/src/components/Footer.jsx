@@ -1,0 +1,107 @@
+import { useState } from "react";
+import { ZopliCloseIcon } from "./ZopliIcons";
+
+const COMPLIANCE_DOCS = {
+  disclosure: {
+    title: "Editorial & Partner Disclosure",
+    body: "ZOPLI curates one daily product offer from authorized merchants and brand stores. Purchases are completed and fulfilled directly by the featured merchant. Some outbound links are affiliate links: Zopli may earn a commission when you buy through them, at no additional cost to you, and it never affects which product we feature. As an Amazon Associate, Zopli earns from qualifying purchases.",
+  },
+  privacy: {
+    title: "Privacy Policy",
+    body: "We collect only the email address you choose to share for daily drop alerts or your Member Portal, along with anonymous click tokens used to sync your saved items and purchase history. We never sell personal contact lists to third parties. Unsubscribe or request deletion anytime via support@zopli.io.",
+  },
+  terms: {
+    title: "Terms of Use",
+    body: "ZOPLI is an independent product discovery destination. Prices, availability, shipping terms, warranties, and returns are governed by the featured merchant at the time of checkout. Daily drops rotate every 24 hours at Midnight EST.",
+  },
+};
+
+const CURRENT_YEAR = new Date().getFullYear();
+
+export default function Footer({ navigate }) {
+  const [activeDoc, setActiveDoc] = useState(null);
+
+  return (
+    <footer className="z-footer">
+      <div className="z-container">
+        <div className="z-footer-grid">
+          <div className="z-footer-brand">
+            <img src="/images/zopli-wordmark.png" alt="ZOPLI" className="z-footer-logo" />
+            <p className="z-footer-copy">
+              One extraordinary product. One exceptional offer. Every 24 hours. We curate the highest quality available
+              at the best daily deals.
+            </p>
+          </div>
+
+          <div className="z-footer-col">
+            <span className="z-footer-heading">Explore</span>
+            <button type="button" className="z-footer-link" onClick={() => navigate("/")}>
+              Today’s Drop
+            </button>
+            <button type="button" className="z-footer-link" onClick={() => navigate("/archive")}>
+              Past Drops Archive
+            </button>
+            {import.meta.env.DEV && (
+              <button type="button" className="z-footer-link" onClick={() => navigate("/portal")}>
+                Member Portal
+              </button>
+            )}
+          </div>
+
+          <div className="z-footer-col">
+            <span className="z-footer-heading">Help &amp; Operations</span>
+            <a className="z-footer-link" href="mailto:support@zopli.io">
+              support@zopli.io
+            </a>
+            {import.meta.env.DEV && (
+              <button
+                type="button"
+                id="footer-admin-link"
+                className="z-footer-link"
+                onClick={() => navigate("/admin")}
+              >
+                Founder Ops
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="z-footer-bottom">
+          <span>© {CURRENT_YEAR} ZOPLI · Zopli.io</span>
+          <div className="z-footer-legal">
+            <button type="button" className="z-legal-link" onClick={() => setActiveDoc("privacy")}>
+              Privacy
+            </button>
+            <span aria-hidden="true">·</span>
+            <button type="button" className="z-legal-link" onClick={() => setActiveDoc("terms")}>
+              Terms
+            </button>
+            <span aria-hidden="true">·</span>
+            <button type="button" className="z-legal-link" onClick={() => setActiveDoc("disclosure")}>
+              Disclosure
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {activeDoc && COMPLIANCE_DOCS[activeDoc] && (
+        <div className="z-modal-backdrop" role="dialog" aria-modal="true" onClick={() => setActiveDoc(null)}>
+          <div className="z-modal-card" onClick={(e) => e.stopPropagation()}>
+            <div className="z-modal-head">
+              <h3>{COMPLIANCE_DOCS[activeDoc].title}</h3>
+              <button
+                type="button"
+                className="z-icon-close"
+                aria-label="Close dialog"
+                onClick={() => setActiveDoc(null)}
+              >
+                <ZopliCloseIcon size={16} />
+              </button>
+            </div>
+            <p className="z-modal-body">{COMPLIANCE_DOCS[activeDoc].body}</p>
+          </div>
+        </div>
+      )}
+    </footer>
+  );
+}

@@ -1,0 +1,50 @@
+name: ZOPLI Daily Discovery & Ranking (02:00 EST)
+
+on:
+  schedule:
+    # 07:00 UTC = 02:00 AM EST
+    - cron: "0 7 * * *"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Run mode (demo or live)"
+        required: false
+        default: "live"
+
+jobs:
+  discover-and-rank:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install lightweight dependencies
+        run: pip install -r engine/requirements.txt
+
+      - name: Run ZOPLI Daily Discovery Pipeline
+        env:
+          AVANTLINK_AFFILIATE_ID: ${{ secrets.AVANTLINK_AFFILIATE_ID }}
+          AVANTLINK_WEBSITE_ID: ${{ secrets.AVANTLINK_WEBSITE_ID }}
+          AVANTLINK_AUTH_KEY: ${{ secrets.AVANTLINK_AUTH_KEY }}
+          IMPACT_ACCOUNT_SID: ${{ secrets.IMPACT_ACCOUNT_SID }}
+          IMPACT_AUTH_TOKEN: ${{ secrets.IMPACT_AUTH_TOKEN }}
+          AWIN_FEED_API_KEY: ${{ secrets.AWIN_FEED_API_KEY }}
+          AWIN_PUBLISHER_ID: ${{ secrets.AWIN_PUBLISHER_ID }}
+        run: |
+          if [ "${{ github.event.inputs.mode }}" = "demo" ]; then
+            python3 engine/run_daily_pipeline.py --demo --out engine/daily_shortlist_output.json
+          else
+            python3 engine/run_daily_pipeline.py --live --out engine/daily_shortlist_output.json
+          fi
+
+      - name: Upload Top-3 Approval Shortlist Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: zopli-daily-shortlist
+          path: engine/daily_shortlist_output.json
+          retention-days: 14
