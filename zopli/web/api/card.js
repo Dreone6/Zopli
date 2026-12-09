@@ -30,6 +30,7 @@ const SIZES = {
   feed: { width: 1080, height: 1350 },
   story: { width: 1080, height: 1920 },
   og: { width: 1200, height: 630 },
+  reel: { width: 1080, height: 1920 },
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -372,6 +373,42 @@ function ogCard(drop, photo, logo) {
   );
 }
 
+// Transparent overlay laid over the daily drop reel: logo and label up top, a
+// price panel in the lower third. Kept clear of the Reels/TikTok side buttons
+// (right edge) and caption area (bottom 300px).
+function reelOverlay(drop, logo) {
+  const p = pricing(drop);
+  return el(
+    "div",
+    { width: 1080, height: 1920, flexDirection: "column", padding: "150px 56px 330px" },
+    el(
+      "div",
+      { justifyContent: "space-between", alignItems: "center", width: 968 },
+      el("div", { backgroundColor: "#FFFFFF", borderRadius: 28, padding: "12px 22px" }, img(logo, { width: 150, height: Math.round((150 * 459) / 754) })),
+      pill(labelFor(drop), { bg: INK, color: "#FFFFFF", size: 28 })
+    ),
+    el("div", { flexGrow: 1 }),
+    el(
+      "div",
+      {
+        width: 860,
+        flexDirection: "column",
+        backgroundColor: "#FFFFFF",
+        borderRadius: 40,
+        padding: "34px 38px 38px",
+        boxShadow: "0 18px 50px rgba(16,24,40,0.28)",
+      },
+      brandLine(drop, 24),
+      el(
+        "div",
+        { fontFamily: "Jakarta", fontWeight: 800, fontSize: 50, color: INK, lineHeight: 1.1, marginTop: 10 },
+        shortTitle(drop.title, drop.brand, 40)
+      ),
+      el("div", { marginTop: 22 }, priceRow(p, 84))
+    )
+  );
+}
+
 function brandCard(format, logo) {
   const { width, height } = SIZES[format];
   const og = format === "og";
@@ -419,8 +456,10 @@ export async function renderCard({ drop, format, photo }) {
   const size = SIZES[format] || SIZES.feed;
   const fmt = SIZES[format] ? format : "feed";
   const tree = !drop
-    ? brandCard(fmt, logo)
-    : fmt === "story"
+    ? brandCard(fmt === "reel" ? "story" : fmt, logo)
+    : fmt === "reel"
+      ? reelOverlay(drop, logo)
+      : fmt === "story"
       ? storyCard(drop, photo, logo)
       : fmt === "og"
         ? ogCard(drop, photo, logo)
@@ -447,7 +486,7 @@ export default async function handler(req, res) {
   }
 
   try {
-    const photo = drop ? await loadPhoto(drop.image_url) : null;
+    const photo = drop && format !== "reel" ? await loadPhoto(drop.image_url) : null;
     const png = await renderCard({ drop, format, photo });
     res.setHeader("Content-Type", "image/png");
     res.setHeader(
