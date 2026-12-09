@@ -373,40 +373,58 @@ function ogCard(drop, photo, logo) {
   );
 }
 
-// Transparent overlay laid over the daily drop reel: logo and label up top, a
-// price panel in the lower third. Kept clear of the Reels/TikTok side buttons
-// (right edge) and caption area (bottom 300px).
+// Frame for the daily drop reel: white page with the price block up top and a
+// transparent window (REEL_WINDOW) where the product video plays. Text stays in
+// the upper part of the frame, clear of the Reels and TikTok caption area.
+export const REEL_WINDOW = { x: 72, y: 650, width: 936, height: 1040 };
+
+function reelPage(w) {
+  const box = (left, top, width, height) =>
+    el("div", { position: "absolute", left, top, width, height, backgroundColor: "#FFFFFF" });
+  return [
+    box(0, 0, 1080, w.y),
+    box(0, w.y + w.height, 1080, 1920 - w.y - w.height),
+    box(0, w.y, w.x, w.height),
+    box(w.x + w.width, w.y, 1080 - w.x - w.width, w.height),
+  ];
+}
+
 function reelOverlay(drop, logo) {
   const p = pricing(drop);
-  return el(
-    "div",
-    { width: 1080, height: 1920, flexDirection: "column", padding: "150px 56px 330px" },
-    el(
-      "div",
-      { justifyContent: "space-between", alignItems: "center", width: 968 },
-      el("div", { backgroundColor: "#FFFFFF", borderRadius: 28, padding: "12px 22px" }, img(logo, { width: 150, height: Math.round((150 * 459) / 754) })),
-      pill(labelFor(drop), { bg: INK, color: "#FFFFFF", size: 28 })
-    ),
-    el("div", { flexGrow: 1 }),
-    el(
-      "div",
-      {
-        width: 860,
-        flexDirection: "column",
-        backgroundColor: "#FFFFFF",
-        borderRadius: 40,
-        padding: "34px 38px 38px",
-        boxShadow: "0 18px 50px rgba(16,24,40,0.28)",
-      },
-      brandLine(drop, 24),
-      el(
-        "div",
-        { fontFamily: "Jakarta", fontWeight: 800, fontSize: 50, color: INK, lineHeight: 1.1, marginTop: 10 },
-        shortTitle(drop.title, drop.brand, 40)
-      ),
-      el("div", { marginTop: 22 }, priceRow(p, 84))
-    )
-  );
+  const w = REEL_WINDOW;
+  return {
+    type: "div",
+    props: {
+      style: { display: "flex", position: "relative", width: 1080, height: 1920 },
+      children: [
+        // White page around the transparent video window.
+        ...reelPage(w),
+        el(
+          "div",
+          { position: "absolute", left: 72, top: 250, width: 936, flexDirection: "column" },
+          el(
+            "div",
+            { justifyContent: "space-between", alignItems: "center" },
+            img(logo, { width: 170, height: Math.round((170 * 459) / 754) }),
+            pill(labelFor(drop), { bg: INK, color: "#FFFFFF", size: 28 })
+          ),
+          el("div", { marginTop: 26 }, brandLine(drop, 26)),
+          el(
+            "div",
+            { fontFamily: "Jakarta", fontWeight: 800, fontSize: 52, color: INK, lineHeight: 1.1, marginTop: 8 },
+            shortTitle(drop.title, drop.brand, 30)
+          ),
+          el("div", { marginTop: 18 }, priceRow(p, 92))
+        ),
+        el(
+          "div",
+          { position: "absolute", left: 72, top: w.y + w.height + 34, width: 936, justifyContent: "center",
+            fontFamily: "Jakarta", fontWeight: 800, fontSize: 36, color: INK },
+          "Link in bio  ·  zopli.io"
+        ),
+      ],
+    },
+  };
 }
 
 function brandCard(format, logo) {
