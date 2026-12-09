@@ -1,2 +1,6 @@
 User-agent: *
-Disallow: /
+Allow: /
+Disallow: /go/
+Disallow: /api/
+Disallow: /admin
+Disallow: /portal
