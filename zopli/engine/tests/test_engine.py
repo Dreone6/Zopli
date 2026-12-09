@@ -323,6 +323,9 @@ def test_new_items_only_no_used_or_refurbished() -> None:
     assert not names & {"The RealReal", "FASHIONPHILE", "Rebag", "Vestiaire Collective", "Bob's Watches", "Back Market"}
     assert all(m["quality_basis"] in ("authorized_retailer", "independent_retailer") for m in cfg["luxury_merchants"])
     assert not any("pre-owned" in q["query"].lower() for q in cfg["luxury_catalog_queries"])
+    # Paused, not deleted: kept for a possible thrift version later.
+    paused = {m["name"] for m in cfg["paused_preowned"]["merchants"]}
+    assert {"The RealReal", "FASHIONPHILE", "Bob's Watches", "Back Market"} <= paused
 
 
 def test_reviewed_products_still_use_the_star_floor() -> None:

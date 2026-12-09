@@ -98,8 +98,7 @@ legacy_categories:
 
 # Retailers whose listings can pass the quality gate without star ratings.
 # quality_basis: authorized_retailer | independent_retailer
-# Resale and refurbished shops (The RealReal, Fashionphile, Rebag, Vestiaire,
-# Bob's Watches, Back Market) were removed December 9, 2026: new items only.
+# Resale and refurbished shops are paused below (new items only).
 # Independent retailers sell genuine goods but are not authorized dealers for
 # every brand; their drops carry the disclosure below on the product page.
 # Add a retailer here only after checking how it sources and authenticates.
@@ -146,6 +145,23 @@ luxury_merchants:
   - name: "FragranceX"
     quality_basis: independent_retailer
     disclosure: "Sold by FragranceX, a discount retailer that is not an authorized seller for every brand it carries. Check the listing for its return terms."
+
+# PAUSED (December 9, 2026): pre-owned and refurbished. Kept, not deleted, in
+# case Zopli adds a thrift version later. The engine ignores this section. To
+# turn it back on: set quality_gate.new_items_only to false and move these
+# entries into luxury_merchants and luxury_catalog_queries.
+paused_preowned:
+  merchants:
+    - { name: "The RealReal", quality_basis: authenticated_resale }
+    - { name: "FASHIONPHILE", aliases: ["Fashionphile"], quality_basis: authenticated_resale }
+    - { name: "Rebag", quality_basis: authenticated_resale }
+    - { name: "Vestiaire Collective", quality_basis: authenticated_resale }
+    - { name: "Bob's Watches", aliases: ["Bobs Watches"], quality_basis: authenticated_resale }
+    - { name: "Back Market", quality_basis: certified_refurbished }
+  catalog_queries:
+    - { query: "pre-owned Rolex", category: "Watches & Jewelry" }
+    - { query: "pre-owned designer bag", category: "Designer Bags & Accessories" }
+    - { query: "Louis Vuitton bag", category: "Designer Bags & Accessories" }
 
 # Searches run against network catalogs that support keyword search (Impact today).
 luxury_catalog_queries:
