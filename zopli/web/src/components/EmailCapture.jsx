@@ -17,7 +17,7 @@ export default function EmailCapture({ subscribedEmail, onSubscribed, navigate }
     setSubmitting(false);
   }
 
-  if (!import.meta.env.DEV) return <section className="z-email-panel" id="email-capture-box"><div className="z-email-inner"><h2 className="z-email-title">Daily deal alerts</h2><p>Email registration will open after live delivery is verified.</p></div></section>;
+  if (!import.meta.env.DEV) return <section className="z-email-panel" id="email-capture-box"><div className="z-email-inner"><h2 className="z-email-title">Daily deal alerts</h2><p>Daily email alerts are coming soon. Until then, check zopli.io each morning for the day’s pick.</p></div></section>;
 
   return (
     <section className="z-email-panel" id="email-capture-box" aria-labelledby="email-capture-heading">

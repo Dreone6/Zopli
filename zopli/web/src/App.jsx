@@ -12,6 +12,7 @@ import { supabase } from "./lib/supabase";
 import { fetchMembershipGate, interpretMembershipGate } from "./lib/membershipGate";
 import { fetchTodaysDrop } from "./lib/dailyDropSource";
 import DailyApprovalPanel from "./components/DailyApprovalPanel";
+import FirstDropSoon from "./components/FirstDropSoon";
 import {
   isUnwrappedToday,
   loadZopliState,
@@ -86,8 +87,11 @@ export default function App() {
 
   // Today's drop comes from Supabase; the bundled drop is only a fallback.
   const [liveDrop, setLiveDrop] = useState(null);
+  const [dropLoaded, setDropLoaded] = useState(false);
 
-  const activeDrop = failoverActive ? BACKUP_FAILOVER_DROP : liveDrop || TODAYS_DROP;
+  // Sample drops exist only for local development. Production shows real drops only.
+  const IS_DEV = import.meta.env.DEV;
+  const activeDrop = IS_DEV ? (failoverActive ? BACKUP_FAILOVER_DROP : liveDrop || TODAYS_DROP) : liveDrop;
   const unwrapped = isUnwrappedToday(state);
 
   const navigate = useCallback((nextRaw) => {
@@ -126,7 +130,9 @@ export default function App() {
   useEffect(() => {
     let cancelled = false;
     fetchTodaysDrop().then((drop) => {
-      if (!cancelled && drop) setLiveDrop(drop);
+      if (cancelled) return;
+      if (drop) setLiveDrop(drop);
+      setDropLoaded(true);
     });
     return () => {
       cancelled = true;
@@ -257,7 +263,7 @@ export default function App() {
     // Supabase sign-in plus the admin email list checked inside the database.
     view = <DailyApprovalPanel membershipGate={membershipGate} />;
   } else if (path === "/portal" && !import.meta.env.DEV) {
-    view = <section className="z-container"><h1>Coming soon</h1><p>Member and founder access are disabled in this preview.</p><button className="z-btn-orange" onClick={() => navigate("/")}>Back to today’s preview</button></section>;
+    view = <section className="z-container"><h1>Coming soon</h1><p>Member accounts open soon. Shopping never requires an account.</p><button className="z-btn-orange" onClick={() => navigate("/")}>Back to today</button></section>;
   } else if (path === "/admin") {
     view = (
       <AdminDashboardPage
@@ -282,6 +288,17 @@ export default function App() {
         navigate={navigate}
       />
     );
+  } else if (!IS_DEV && (path === "/archive" || path.startsWith("/archive/"))) {
+    view = (
+      <div className="z-container z-anim-enter">
+        <div className="z-page-hero">
+          <span className="z-eyebrow">Archive</span>
+          <h1 className="z-page-title">Past Drops</h1>
+          <p className="z-page-sub">Every daily pick will be kept here once it has run, with its price at the time it was featured.</p>
+        </div>
+        <button className="z-btn-orange" onClick={() => navigate("/")}>Back to today</button>
+      </div>
+    );
   } else if (path === "/archive") {
     view = <ArchiveListPage navigate={navigate} savedQueue={state.savedQueue} onSaveQueue={handleSaveQueue} />;
   } else if (path.startsWith("/archive/")) {
@@ -292,6 +309,15 @@ export default function App() {
         navigate={navigate}
         savedQueue={state.savedQueue}
         onSaveQueue={handleSaveQueue}
+      />
+    );
+  } else if (!activeDrop) {
+    view = (
+      <FirstDropSoon
+        loading={!dropLoaded}
+        subscribedEmail={state.memberEmail}
+        onSubscribed={(updated) => setState(updated)}
+        navigate={navigate}
       />
     );
   } else {
@@ -315,7 +341,11 @@ export default function App() {
 
   return (
     <div className="z-app">
-      <div role="status" style={{background:"#FFF3CD",color:"#4A3100",padding:"10px 16px",textAlign:"center",fontWeight:700}}>PRIVATE DEVELOPMENT PREVIEW — illustrative products, prices and statistics. Purchases, alerts and memberships are not active.</div>
+      {IS_DEV && (
+        <div role="status" style={{ background: "#FFF3CD", color: "#4A3100", padding: "10px 16px", textAlign: "center", fontWeight: 700 }}>
+          LOCAL DEVELOPMENT: sample products, prices and statistics.
+        </div>
+      )}
       <Header
         currentPath={path}
         navigate={navigate}

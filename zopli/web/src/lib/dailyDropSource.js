@@ -110,15 +110,16 @@ export function mapDropRow(row) {
  * published today). Returns null when Supabase is unreachable or empty, and
  * the app falls back to the bundled drop.
  */
-export async function fetchTodaysDrop() {
+export async function fetchTodaysDrop({ timeoutMs = 6000 } = {}) {
   if (!supabase) return null;
+  const timeout = new Promise((resolve) => setTimeout(() => resolve({ data: null, error: "timeout" }), timeoutMs));
   try {
-    const { data, error } = await supabase
+    const { data, error } = await Promise.race([timeout, supabase
       .from("daily_drops")
       .select("*")
       .in("status", ["live", "sold_out_failover"])
       .order("drop_date", { ascending: false })
-      .limit(1);
+      .limit(1)]);
     if (error || !data || data.length === 0) return null;
     return mapDropRow(data[0]);
   } catch {
