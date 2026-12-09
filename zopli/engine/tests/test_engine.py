@@ -409,3 +409,15 @@ def test_over_1000_needs_a_jaw_dropping_deal_any_day() -> None:
     assert not mild.passed and any("50.0%" in r for r in mild.rejection_reasons)  # 39% off
     assert big.passed  # 55% off
     assert under.passed  # $950 at 37% off: normal rules apply
+
+
+def test_bigger_dollar_savings_rank_higher() -> None:
+    """Two bags at 60% off: the one that saves $1,497 beats the one that saves $750."""
+    cfg = load_config()
+    kw = dict(price_basis="new_retail", item_condition="new", quality_basis="authorized_retailer", merchant_name="SSENSE")
+    balmain = score_candidate(_luxury_deal(current_price=998.0, typical_90d_price=2495.0, list_msrp=2495.0, **kw), cfg)
+    small = score_candidate(_luxury_deal(current_price=500.0, typical_90d_price=1250.0, list_msrp=1250.0, **kw), cfg)
+    assert balmain.gate.passed and small.gate.passed
+    assert balmain.component_scores["savings_bonus"] == 5.0  # $1,497 saved
+    assert small.component_scores["savings_bonus"] == 3.75  # $750 saved
+    assert balmain.base_z_score > small.base_z_score

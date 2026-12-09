@@ -251,6 +251,16 @@ def score_candidate(
         + weights["return_stock_safety"] * r_safety
     )
 
+    # Dollars-saved bonus: up to savings_bonus_max_points for saving
+    # savings_bonus_full_usd or more (entry-level luxury: "save $1,000 on that bag").
+    full_savings = float(cfg.get("savings_bonus_full_usd", 0.0))
+    saved_usd = max(0.0, candidate.typical_90d_price - candidate.landed_price)
+    savings_bonus = (
+        min(1.0, saved_usd / full_savings) * float(cfg.get("savings_bonus_max_points", 0.0)) if full_savings > 0 else 0.0
+    )
+    components["savings_bonus"] = savings_bonus
+    base_z = min(100.0, base_z + savings_bonus)
+
     # Soft Category Variety Penalty (never hard-blocks a >=90 score anomaly!)
     variety_penalty = 0.0
     history = recent_categories or []

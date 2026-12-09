@@ -234,7 +234,10 @@ export default function TodayPage({
                   <div className="z-price-row">
                     <div className="z-price-stack">
                       <span className="z-price-big">{priceIsFresh ? `$${drop.currentPrice.toFixed(2)}` : "See retailer"}</span>
-                      {priceIsFresh && drop.listMsrp != null && <span className="z-price-was">${drop.listMsrp.toFixed(2)} {drop.priceBasis === "new_retail" ? "retail when new" : "retailer list"}</span>}
+                      {priceIsFresh && drop.listMsrp != null && <span className="z-price-was">${drop.listMsrp.toFixed(2)} {drop.priceBasis === "new_retail" ? (drop.itemCondition === "new" ? "original retail" : "retail when new") : "retailer list"}</span>}
+                      {priceIsFresh && drop.savingsAmount >= 1 && (
+                        <span className="z-price-savings">You save ${Math.round(drop.savingsAmount).toLocaleString("en-US")}</span>
+                      )}
                       <span className="z-price-badge-inline">{priceIsFresh ? drop.priceBadge : "Price may have changed"}</span>
                     </div>
                     {hasPriceHistory && <button type="button" className="z-price-jump" onClick={scrollToPriceProof}>
@@ -606,7 +609,13 @@ export default function TodayPage({
           <div className="z-mobile-bar">
             <div>
               <div className="z-mobile-price">{priceIsFresh ? `$${drop.currentPrice.toFixed(2)}` : "See retailer"}</div>
-              <div className="z-mobile-save">{priceIsFresh ? "Retailer price, checked today" : "Confirm current price"}</div>
+              <div className="z-mobile-save">
+                {priceIsFresh
+                  ? drop.savingsAmount >= 1
+                    ? `You save $${Math.round(drop.savingsAmount).toLocaleString("en-US")}`
+                    : "Retailer price, checked today"
+                  : "Confirm current price"}
+              </div>
             </div>
             <a
               href={buyUrl}

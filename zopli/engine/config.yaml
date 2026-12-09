@@ -42,6 +42,13 @@ price_strategy:
     max_usd: 25000.0              # cap on today's price
     # If nothing qualifies, the day falls back to an everyday drop.
 
+# Dollars saved: a bonus of up to savings_bonus_max_points for saving
+# savings_bonus_full_usd or more, so between two bags at 60% off, the one that
+# saves $1,500 outranks the one that saves $750. Everyday picks are not
+# penalized for saving less.
+savings_bonus_full_usd: 1000.0
+savings_bonus_max_points: 5.0
+
 scoring_weights:
   # Stage 2 Composite Z_score (sums to 1.00)
   price_advantage: 0.25
@@ -153,6 +160,10 @@ luxury_catalog_queries:
   # Showpiece hunting
   - { query: "pre-owned Rolex", category: "Watches & Jewelry" }
   - { query: "pre-owned designer bag", category: "Designer Bags & Accessories" }
+  # Entry-level luxury: bags where shoppers save $1,000 or more
+  - { query: "Louis Vuitton bag", category: "Designer Bags & Accessories" }
+  - { query: "designer handbag sale", category: "Designer Bags & Accessories" }
+  - { query: "Balmain bag", category: "Designer Bags & Accessories" }
 
 # Free public Shopify /products.json stores monitored during Phase 1 validation
 shopify_public_watch:

@@ -47,7 +47,13 @@ function money(value) {
 export function buildEmail(drop, { siteUrl, unsubscribeUrl, mailingAddress }) {
   const link = `${siteUrl}/?utm_source=email&utm_medium=daily&utm_campaign=drop_${drop.drop_number}`;
   const pct = Math.round(Number(drop.discount_vs_90d_pct) || 0);
-  const reference = drop.price_basis === "new_retail" ? "retail when new" : "its typical 90-day price";
+  const saved = Math.max(0, Number(drop.typical_90d_price) - Number(drop.current_price)) || 0;
+  const reference =
+    drop.price_basis === "new_retail"
+      ? (drop.item_condition || "new") === "new"
+        ? "its original retail price"
+        : "retail when new"
+      : "its typical 90-day price";
   const condition = drop.item_condition === "pre_owned_authenticated"
     ? "Pre-owned, authenticated by the seller. "
     : drop.item_condition === "certified_refurbished" ? "Certified refurbished. " : "";
@@ -61,7 +67,7 @@ export function buildEmail(drop, { siteUrl, unsubscribeUrl, mailingAddress }) {
 
   const text = [
     `${showpiece ? "This week's Showpiece" : `Drop #${String(drop.drop_number).padStart(3, "0")}`}: ${drop.title}`,
-    `${money(drop.current_price)} at ${drop.merchant_name}, ${pct}% below ${reference} (${money(drop.typical_90d_price)}).`,
+    `${money(drop.current_price)} at ${drop.merchant_name}, ${pct}% below ${reference} (${money(drop.typical_90d_price)}).${saved >= 1 ? ` You save ${money(saved)}.` : ""}`,
     condition + (drop.quality_note || ""),
     firstParagraph,
     `See today's drop: ${link}`,
@@ -80,7 +86,7 @@ ${drop.image_url ? `<tr><td><a href="${escapeHtml(link)}"><img src="${escapeHtml
 <p style="margin:0 0 6px;font-size:13px;color:#6e6e73;text-transform:uppercase;letter-spacing:.06em">${escapeHtml(drop.brand)} · ${escapeHtml(drop.category)}</p>
 <h1 style="margin:0 0 12px;font-size:22px;line-height:1.25">${escapeHtml(drop.title)}</h1>
 <p style="margin:0 0 4px;font-size:26px;font-weight:700">${escapeHtml(money(drop.current_price))}</p>
-<p style="margin:0 0 14px;font-size:14px;color:#3a3a3c">${pct}% below ${escapeHtml(reference)} (${escapeHtml(money(drop.typical_90d_price))}) at ${escapeHtml(drop.merchant_name)}.</p>
+<p style="margin:0 0 14px;font-size:14px;color:#3a3a3c">${saved >= 1 ? `<strong style="color:#15803d">You save ${escapeHtml(money(saved))}.</strong> ` : ""}${pct}% below ${escapeHtml(reference)} (${escapeHtml(money(drop.typical_90d_price))}) at ${escapeHtml(drop.merchant_name)}.</p>
 ${condition || drop.quality_note ? `<p style="margin:0 0 14px;font-size:13.5px;color:#3a3a3c">${escapeHtml(condition)}${escapeHtml(drop.quality_note || "")}</p>` : ""}
 ${firstParagraph ? `<p style="margin:0 0 18px;font-size:15px;line-height:1.5">${escapeHtml(firstParagraph)}</p>` : ""}
 <a href="${escapeHtml(link)}" style="display:inline-block;background:#1d1d1f;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:999px;font-weight:600">See today's drop</a>
