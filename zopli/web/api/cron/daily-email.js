@@ -17,6 +17,8 @@
  * Missing settings stop the send and are reported; nothing is half-sent.
  */
 
+import { SUPPORT_EMAIL, welcomeBlock, welcomeStepFor } from "../_lib/welcome.js";
+
 const BATCH_SIZE = 100; // Resend batch limit
 
 function json(res, status, body) {
@@ -44,7 +46,7 @@ function money(value) {
   return Number.isFinite(n) ? `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : "";
 }
 
-export function buildEmail(drop, { siteUrl, unsubscribeUrl, mailingAddress }) {
+export function buildEmail(drop, { siteUrl, unsubscribeUrl, mailingAddress, extra = null }) {
   const link = `${siteUrl}/?utm_source=email&utm_medium=daily&utm_campaign=drop_${drop.drop_number}`;
   const pct = Math.round(Number(drop.discount_vs_90d_pct) || 0);
   const saved = Math.max(0, Number(drop.typical_90d_price) - Number(drop.current_price)) || 0;
@@ -73,7 +75,7 @@ export function buildEmail(drop, { siteUrl, unsubscribeUrl, mailingAddress }) {
     condition + (drop.quality_note || ""),
     firstParagraph,
     `See today's drop: ${link}`,
-    "",
+    extra ? `\n${extra.text}\n` : "",
     "Prices can change at the retailer. Zopli may earn a commission when you buy through its links; your price stays the same.",
     `Unsubscribe: ${unsubscribeUrl}`,
     mailingAddress,
@@ -94,6 +96,7 @@ ${condition || drop.quality_note ? `<p style="margin:0 0 14px;font-size:13.5px;c
 ${firstParagraph ? `<p style="margin:0 0 18px;font-size:15px;line-height:1.5">${escapeHtml(firstParagraph)}</p>` : ""}
 <a href="${escapeHtml(link)}" style="display:inline-block;background:#1d1d1f;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:999px;font-weight:600">See today's drop</a>
 </td></tr>
+${extra ? extra.html : ""}
 <tr><td style="padding:16px 24px;border-top:1px solid #eee;font-size:12px;color:#6e6e73;line-height:1.5">
 Prices can change at the retailer. Zopli may earn a commission when you buy through its links; your price stays the same.<br>
 <a href="${escapeHtml(unsubscribeUrl)}" style="color:#6e6e73">Unsubscribe</a> · ${escapeHtml(mailingAddress)}
@@ -162,20 +165,53 @@ export default async function handler(req, res) {
   }
   if (!claimed || claimed.length === 0) return json(res, 200, { ok: true, skipped: "already_sent", date: today });
 
+  // Welcome series: who already got which step (only recent rows matter).
+  const sentSteps = new Map();
+  try {
+    const since = new Date(Date.now() - 20 * 86_400_000).toISOString();
+    const rows = await supa(`/rest/v1/welcome_sends?select=subscriber_id,step&sent_at=gte.${since}&limit=10000`);
+    for (const r of rows || []) {
+      if (!sentSteps.has(r.subscriber_id)) sentSteps.set(r.subscriber_id, new Set());
+      sentSteps.get(r.subscriber_id).add(r.step);
+    }
+  } catch {
+    // Welcome blocks are a bonus; never block the drop email over them.
+  }
+
   let sent = 0;
   try {
     for (let offset = 0; ; offset += 1000) {
       const subs = await supa(
         "/rest/v1/subscribers?status=eq.active&confirmed_at=not.is.null" +
-          `&select=email,unsubscribe_token&order=created_at.asc&limit=1000&offset=${offset}`
+          `&select=id,email,unsubscribe_token,confirmed_at&order=created_at.asc&limit=1000&offset=${offset}`
       );
       if (!subs || subs.length === 0) break;
       for (let i = 0; i < subs.length; i += BATCH_SIZE) {
-        const batch = subs.slice(i, i + BATCH_SIZE).map((s) => {
+        const slice = subs.slice(i, i + BATCH_SIZE);
+        // Claim welcome steps first so a parallel /api/welcome call can't double up.
+        const wanted = slice
+          .map((s) => ({ subscriber_id: s.id, step: welcomeStepFor(s.confirmed_at, sentSteps.get(s.id) || new Set()), channel: "daily_block" }))
+          .filter((w) => w.step > 0);
+        const claimedStep = new Map();
+        if (wanted.length) {
+          try {
+            const got = await supa("/rest/v1/welcome_sends?on_conflict=subscriber_id,step", {
+              method: "POST",
+              headers: { Prefer: "return=representation,resolution=ignore-duplicates" },
+              body: JSON.stringify(wanted),
+            });
+            for (const g of got || []) claimedStep.set(g.subscriber_id, g.step);
+          } catch {
+            // Skip welcome blocks for this batch.
+          }
+        }
+        const batch = slice.map((s) => {
           const unsubscribeUrl = `${siteUrl}/api/unsubscribe?t=${s.unsubscribe_token}`;
-          const email = buildEmail(drop, { siteUrl, unsubscribeUrl, mailingAddress: process.env.MAILING_ADDRESS });
+          const extra = claimedStep.has(s.id) ? welcomeBlock(claimedStep.get(s.id)) : null;
+          const email = buildEmail(drop, { siteUrl, unsubscribeUrl, mailingAddress: process.env.MAILING_ADDRESS, extra });
           return {
             from,
+            reply_to: SUPPORT_EMAIL,
             to: [s.email],
             subject: email.subject,
             html: email.html,

@@ -78,6 +78,20 @@ function isReverseProxiedPath() {
   return /^\/(proxy|preview|ports|devbox)\b/i.test(window.location.pathname || "");
 }
 
+// Right after a new subscriber confirms (they land on /?confirmed=1 signed in),
+// ask the server for welcome email #1. The server sends it at most once.
+function requestWelcomeEmail(session) {
+  try {
+    if (!session?.access_token) return;
+    if (new URLSearchParams(window.location.search).get("confirmed") !== "1") return;
+    if (window.sessionStorage.getItem("zopli_welcome_requested")) return;
+    window.sessionStorage.setItem("zopli_welcome_requested", "1");
+    fetch("/api/welcome", { method: "POST", headers: { Authorization: `Bearer ${session.access_token}` } }).catch(() => {});
+  } catch {
+    // Storage or network unavailable: the next morning email carries the welcome instead.
+  }
+}
+
 export default function App() {
   const [path, setPath] = useState(resolveCurrentRoute);
   const [state, setState] = useState(loadZopliState);
@@ -154,6 +168,7 @@ export default function App() {
     if (!supabase) return undefined;
 
     supabase.auth.getSession().then(({ data }) => {
+      requestWelcomeEmail(data?.session);
       const user = data?.session?.user;
       if (user?.email) {
         setState((prev) =>
@@ -168,6 +183,7 @@ export default function App() {
     });
 
     const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+      requestWelcomeEmail(session);
       const user = session?.user;
       if (user?.email) {
         setState((prev) =>
