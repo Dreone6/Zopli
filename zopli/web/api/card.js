@@ -166,7 +166,8 @@ function photoPanel(photo, brand, style, brandSize) {
   return el(
     "div",
     {
-      backgroundColor: photo ? PANEL : SKY,
+      backgroundColor: photo ? "#FFFFFF" : SKY,
+      border: photo ? `3px solid ${PANEL}` : "none",
       borderRadius: 40,
       alignItems: "center",
       justifyContent: "center",
