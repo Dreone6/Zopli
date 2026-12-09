@@ -18,13 +18,9 @@ export const DROP_CATEGORIES = [
 
 const NETWORKS = ["impact", "cj", "awin", "rakuten", "avantlink", "partnerize", "flexoffers", "sovrn", "amazon", "direct"];
 
-// Mirrors luxury_merchants in engine/config.yaml.
+// Mirrors luxury_merchants in engine/config.yaml. New items only (founder
+// rule, December 9, 2026): no resale or refurbished shops.
 const RETAILER_BASIS = {
-  "The RealReal": "authenticated_resale",
-  FASHIONPHILE: "authenticated_resale",
-  Rebag: "authenticated_resale",
-  "Vestiaire Collective": "authenticated_resale",
-  "Bob's Watches": "authenticated_resale",
   Mytheresa: "authorized_retailer",
   FARFETCH: "authorized_retailer",
   "MR PORTER": "authorized_retailer",
@@ -55,7 +51,6 @@ const RETAILER_BASIS = {
   "Canada Goose": "authorized_retailer",
   Swarovski: "authorized_retailer",
   "Coach Outlet": "authorized_retailer",
-  "Back Market": "certified_refurbished",
   Jomashop: "independent_retailer",
   Ashford: "independent_retailer",
   FragranceNet: "independent_retailer",
@@ -63,20 +58,17 @@ const RETAILER_BASIS = {
 };
 
 const BASIS_OPTIONS = [
-  ["authorized_retailer", "Authorized retailer (new)"],
-  ["authenticated_resale", "Authenticated resale (pre-owned)"],
-  ["certified_refurbished", "Certified refurbished"],
+  ["authorized_retailer", "Authorized retailer"],
   ["independent_retailer", "Independent retailer (needs a note)"],
   ["reviews", "Reviews: 4.0+ stars and 100+ reviews"],
 ];
 
-const CONDITION_FOR_BASIS = {
-  authorized_retailer: "new",
-  independent_retailer: "new",
-  reviews: "new",
-  authenticated_resale: "pre_owned_authenticated",
-  certified_refurbished: "certified_refurbished",
-};
+// What the "was" price is. Designer pieces on sale have no 90-day history, so
+// they compare against original retail and need a bigger cut.
+const PRICE_BASIS_OPTIONS = [
+  ["typical_90d", "Its typical price over the last 90 days"],
+  ["new_retail", "Original retail (designer sale)"],
+];
 
 // Mirrors price_strategy in engine/config.yaml.
 const PRICE_STRATEGY = {
@@ -145,6 +137,7 @@ const EMPTY = {
   image_url: "",
   current_price: "",
   typical_90d_price: "",
+  price_basis: "typical_90d",
   quality_basis: "authorized_retailer",
   quality_note: "",
   rating: "",
@@ -174,15 +167,14 @@ export default function ManualDropForm({ onStaged }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
 
-  const condition = CONDITION_FOR_BASIS[form.quality_basis];
-  const isNew = condition === "new";
+  const isRetailBasis = form.price_basis === "new_retail";
   const discount = useMemo(() => {
     const now = Number(form.current_price);
     const ref = Number(form.typical_90d_price);
     if (!now || !ref || ref <= 0) return null;
     return Math.round(((ref - now) / ref) * 1000) / 10;
   }, [form.current_price, form.typical_90d_price]);
-  const needed = isNew ? 20 : 30;
+  const needed = isRetailBasis ? 30 : 20;
   const fit = priceFit(form.current_price, form.typical_90d_price, form.drop_type);
 
   function set(key) {
@@ -215,8 +207,8 @@ export default function ManualDropForm({ onStaged }) {
       image_url: form.image_url.trim(),
       current_price: form.current_price,
       typical_90d_price: form.typical_90d_price,
-      price_basis: isNew ? "typical_90d" : "new_retail",
-      item_condition: condition,
+      price_basis: form.price_basis,
+      item_condition: "new",
       quality_basis: form.quality_basis,
       quality_note: form.quality_note,
       rating: form.rating,
@@ -291,12 +283,10 @@ export default function ManualDropForm({ onStaged }) {
               {BASIS_OPTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
             </select>
           </Field>
-          {(form.quality_basis === "independent_retailer" || form.quality_basis === "authenticated_resale") && (
+          {form.quality_basis === "independent_retailer" && (
             <Field
               label="Note shown on the drop"
-              hint={form.quality_basis === "independent_retailer"
-                ? "Required: say the seller is not an authorized dealer and whose warranty applies."
-                : "Optional: condition details or how the seller authenticates."}
+              hint="Required: say the seller is not an authorized dealer and whose warranty applies."
             >
               <textarea value={form.quality_note} onChange={set("quality_note")} className="z-input" style={{ ...input, minHeight: 70 }} />
             </Field>
@@ -325,17 +315,25 @@ export default function ManualDropForm({ onStaged }) {
           >
             <textarea value={form.owner_summary} onChange={set("owner_summary")} className="z-input" style={{ ...input, minHeight: 80 }} />
           </Field>
+          <p style={{ margin: 0, fontSize: 13.5, color: "var(--z-ink-muted)" }}>
+            New items only. No pre-owned, no refurbished.
+          </p>
+          <Field label="Compare the price to">
+            <select value={form.price_basis} onChange={set("price_basis")} className="z-input" style={input}>
+              {PRICE_BASIS_OPTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            </select>
+          </Field>
           <div style={{ display: "grid", gap: 12, gridTemplateColumns: "1fr 1fr" }}>
             <Field label="Today's price ($)">
               <input required inputMode="decimal" value={form.current_price} onChange={set("current_price")} className="z-input" style={input} />
             </Field>
-            <Field label={isNew ? "Typical 90-day price ($)" : "Retail price when new ($)"}>
+            <Field label={isRetailBasis ? "Original retail price ($)" : "Typical 90-day price ($)"}>
               <input required inputMode="decimal" value={form.typical_90d_price} onChange={set("typical_90d_price")} className="z-input" style={input} />
             </Field>
           </div>
           {discount !== null && (
             <p style={{ margin: 0, fontSize: 13.5, color: discount >= needed ? "var(--z-green)" : "var(--z-red, #b42318)" }}>
-              {discount}% below {isNew ? "the typical price" : "retail when new"} ({needed}% needed).
+              {discount}% below {isRetailBasis ? "original retail" : "the typical price"} ({needed}% needed).
             </p>
           )}
           {fit && (

@@ -253,22 +253,22 @@ def test_watchdog_triggers_failover_on_price_spike_or_oos() -> None:
 def _luxury_deal(**overrides) -> CandidateDeal:
     defaults = dict(
         sku="LUX-1",
-        title="Louis Vuitton Neverfull MM",
-        brand="Louis Vuitton",
+        title="Balmain B-Buzz Shoulder Bag",
+        brand="Balmain",
         category="Designer Bags & Accessories",
-        merchant_name="The RealReal",
+        merchant_name="SSENSE",
         affiliate_network="Impact",
-        product_url="https://www.therealreal.com/products/x",
-        affiliate_url="https://www.therealreal.com/products/x?irgwc=1",
-        image_url="https://example.com/lv.jpg",
-        current_price=1150.0,
+        product_url="https://www.ssense.com/en-us/women/product/x",
+        affiliate_url="https://www.ssense.com/en-us/women/product/x?irgwc=1",
+        image_url="https://example.com/bag.jpg",
+        current_price=950.0,
         shipping_cost=0.0,
-        typical_90d_price=2400.0,  # retail price when new
+        typical_90d_price=2400.0,  # original retail
         list_msrp=2400.0,
         rating=0.0,
         review_count=0,
-        quality_basis="authenticated_resale",
-        item_condition="pre_owned_authenticated",
+        quality_basis="authorized_retailer",
+        item_condition="new",
         price_basis="new_retail",
         commission_rate=0.07,
         estimated_return_rate=0.05,
@@ -277,7 +277,7 @@ def _luxury_deal(**overrides) -> CandidateDeal:
     return CandidateDeal(**defaults)
 
 
-def test_authenticated_resale_passes_without_ratings() -> None:
+def test_authorized_retailer_passes_without_ratings() -> None:
     cfg = load_config()
     gate = evaluate_stage1_gate(_luxury_deal(), cfg)
     assert gate.passed, gate.rejection_reasons
@@ -285,13 +285,13 @@ def test_authenticated_resale_passes_without_ratings() -> None:
     assert scored.component_scores["quality_credibility"] >= 70
 
 
-def test_resale_needs_30_percent_below_new_retail() -> None:
-    gate = evaluate_stage1_gate(_luxury_deal(current_price=1500.0), load_config())
-    assert not gate.passed and any("retail when new" in r for r in gate.rejection_reasons)
+def test_original_retail_basis_needs_30_percent_off() -> None:
+    gate = evaluate_stage1_gate(_luxury_deal(current_price=900.0, typical_90d_price=1200.0, list_msrp=1200.0), load_config())
+    assert not gate.passed and any("original retail" in r for r in gate.rejection_reasons)  # 25% off
 
 
 def test_unlisted_retailer_cannot_claim_a_luxury_basis() -> None:
-    gate = evaluate_stage1_gate(_luxury_deal(merchant_name="Random Resale Shop"), load_config())
+    gate = evaluate_stage1_gate(_luxury_deal(merchant_name="Random Bag Shop"), load_config())
     assert not gate.passed and any("not listed" in r for r in gate.rejection_reasons)
 
 
@@ -309,9 +309,20 @@ def test_independent_retailer_needs_disclosure_and_profile_supplies_it() -> None
     assert evaluate_stage1_gate(profiled, cfg).passed
 
 
-def test_preowned_must_be_priced_against_new_retail() -> None:
-    gate = evaluate_stage1_gate(_luxury_deal(price_basis="typical_90d"), load_config())
-    assert not gate.passed and any("retail when new" in r for r in gate.rejection_reasons)
+def test_new_items_only_no_used_or_refurbished() -> None:
+    """Founder rule: no pre-owned, no refurbished, even from a well-known reseller."""
+    cfg = load_config()
+    assert cfg["quality_gate"]["new_items_only"] is True
+    used = _luxury_deal(merchant_name="The RealReal", quality_basis="authenticated_resale",
+                        item_condition="pre_owned_authenticated", current_price=700.0)
+    refurb = _base_good_deal(item_condition="certified_refurbished", price_basis="new_retail")
+    for deal in (used, refurb):
+        gate = evaluate_stage1_gate(deal, cfg)
+        assert not gate.passed and any("New items only" in r for r in gate.rejection_reasons)
+    names = {m["name"] for m in cfg["luxury_merchants"]}
+    assert not names & {"The RealReal", "FASHIONPHILE", "Rebag", "Vestiaire Collective", "Bob's Watches", "Back Market"}
+    assert all(m["quality_basis"] in ("authorized_retailer", "independent_retailer") for m in cfg["luxury_merchants"])
+    assert not any("pre-owned" in q["query"].lower() for q in cfg["luxury_catalog_queries"])
 
 
 def test_reviewed_products_still_use_the_star_floor() -> None:
@@ -346,7 +357,7 @@ def test_everyday_penalizes_prices_outside_the_sweet_spot() -> None:
 
 def test_everyday_holds_grails_for_the_showpiece() -> None:
     cfg = load_config()
-    grail = _luxury_deal(sku="GRAIL-1", title="Cartier Panthere", merchant_name="Bob's Watches",
+    grail = _luxury_deal(sku="GRAIL-1", title="Cartier Panthere", merchant_name="Neiman Marcus",
                          category="Watches & Jewelry", current_price=4200.0, typical_90d_price=9800.0,
                          list_msrp=9800.0)
     everyday_pick = _luxury_deal(sku="COACH-1", title="Coach Tabby 26", current_price=245.0,
@@ -376,7 +387,7 @@ def test_staged_payload_carries_drop_type() -> None:
 
     cfg = load_config()
     report = rank_daily_shortlist(
-        [_luxury_deal(merchant_name="Bob's Watches", category="Watches & Jewelry",
+        [_luxury_deal(merchant_name="Neiman Marcus", category="Watches & Jewelry",
                       current_price=4200.0, typical_90d_price=9800.0, list_msrp=9800.0)],
         cfg=cfg, drop_type="showpiece",
     )

@@ -4,7 +4,7 @@ import { ZopliCloseIcon } from "./ZopliIcons";
 const COMPLIANCE_DOCS = {
   disclosure: {
     title: "Editorial & Partner Disclosure",
-    body: "ZOPLI curates one daily product offer from authorized retailers, brand stores, authenticated resale shops and certified refurbishers. When a seller is not an authorized dealer for the brand, the drop says so and names the warranty that applies. Purchases are completed and fulfilled directly by the featured merchant. Some outbound links are affiliate links: Zopli may earn a commission when you buy through them, at no additional cost to you, and it never affects which product we feature. As an Amazon Associate, Zopli earns from qualifying purchases.",
+    body: "ZOPLI curates one daily product offer, always new, from authorized retailers and brand stores. When a seller is not an authorized dealer for the brand, the drop says so and names the warranty that applies. Purchases are completed and fulfilled directly by the featured merchant. Some outbound links are affiliate links: Zopli may earn a commission when you buy through them, at no additional cost to you, and it never affects which product we feature. As an Amazon Associate, Zopli earns from qualifying purchases.",
   },
   privacy: {
     title: "Privacy Policy",

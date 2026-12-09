@@ -1,10 +1,10 @@
 """ZOPLI Two-Stage Daily Deal Scoring Engine.
 
-Stage 1: Non-negotiable Binary Quality Gate. Quality comes from one of:
+Stage 1: Non-negotiable Binary Quality Gate. New items only (founder rule,
+         December 9, 2026): no pre-owned, no refurbished. Quality comes from
          reviews (rating >= 4.0, reviews >= 100), a brand-authorized retailer,
-         authenticated resale, certified refurbishment, or an independent
-         retailer with a disclosure note. Price: >= 20% below the 90-day typical
-         price, or >= 30% below retail-when-new for pre-owned and refurbished.
+         or an independent retailer with a disclosure note. Price: >= 20% below
+         the 90-day typical price, or >= 30% below original retail.
          Also in stock, no Restricted coupon, no systemic defect flags.
          High commission can NEVER override Stage 1.
 
@@ -111,6 +111,9 @@ def evaluate_stage1_gate(candidate: CandidateDeal, cfg: dict[str, Any]) -> GateR
     gate = cfg["quality_gate"]
     reasons: list[str] = []
 
+    if gate.get("new_items_only") and candidate.item_condition != "new":
+        reasons.append("New items only: Zopli does not feature pre-owned or refurbished goods")
+
     basis = candidate.quality_basis
     if basis == "reviews":
         if candidate.rating < gate["min_rating"]:
@@ -139,7 +142,10 @@ def evaluate_stage1_gate(candidate: CandidateDeal, cfg: dict[str, Any]) -> GateR
     if candidate.landed_price > big_ticket:
         min_discount = max(min_discount, float(gate.get("big_ticket_min_discount_pct", 0.0)))
     if candidate.discount_vs_90d_pct < min_discount:
-        reference = "retail when new" if candidate.price_basis == "new_retail" else "90d median"
+        if candidate.price_basis == "new_retail":
+            reference = "original retail" if candidate.item_condition == "new" else "retail when new"
+        else:
+            reference = "90d median"
         reasons.append(
             f"Real discount vs {reference} ({candidate.discount_vs_90d_pct:.1f}%) below {min_discount:.1f}%"
         )

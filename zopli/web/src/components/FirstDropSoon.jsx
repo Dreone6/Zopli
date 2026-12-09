@@ -26,9 +26,9 @@ export default function FirstDropSoon({ loading, subscribedEmail, onSubscribed, 
           <section className="z-container" style={{ maxWidth: 860, margin: "0 auto 40px" }}>
             <h2 className="z-section-title" style={{ textAlign: "center" }}>How a pick makes the cut</h2>
             <ul style={{ lineHeight: 1.7, maxWidth: 640, margin: "12px auto 0" }}>
-              <li>New items: at least 20% below their typical price over the last 90 days.</li>
-              <li>Pre-owned and refurbished items: at least 30% below the retail price when new.</li>
-              <li>Sold by an authorized retailer, an authenticated resale shop, or a certified refurbisher, or rated 4.0 stars or higher with at least 100 reviews.</li>
+              <li>New items only. Never pre-owned, never refurbished.</li>
+              <li>At least 20% below the typical price over the last 90 days, or at least 30% below original retail for designer pieces on sale.</li>
+              <li>Sold by an authorized retailer, or rated 4.0 stars or higher with at least 100 reviews.</li>
               <li>If a seller is not an authorized dealer for the brand, the drop says so and names the warranty that applies.</li>
               <li>Ratings always name the store they come from and link to the full reviews. Our summary of what owners say is written by us.</li>
               <li>Categories: designer bags and accessories, watches and jewelry, premium tech and audio, designer fashion and footwear, luxury home and kitchen, fragrance and grooming.</li>

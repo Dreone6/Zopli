@@ -5,8 +5,12 @@ quality_gate:
   min_rating: 4.0
   min_review_count: 100
   min_discount_vs_90d_pct: 20.0
-  # Pre-owned and refurbished items compare against the retail price when new.
+  # Items priced against original retail (designer pieces with no 90-day
+  # history) need a bigger cut.
   min_discount_vs_new_retail_pct: 30.0
+  # Founder rule (December 9, 2026): new items only. No pre-owned, no
+  # refurbished: condition is too subjective and disputes kill commissions.
+  new_items_only: true
   # Founder rule (December 9, 2026): to go over $1,000, it has to be a
   # jaw-dropping deal. Any drop priced over this needs at least this discount.
   big_ticket_over_usd: 1000.0
@@ -35,8 +39,8 @@ price_strategy:
   showpiece:
     weekday: friday               # monday ... sunday
     # A Showpiece is a serious deal, not just an expensive item: something
-    # worth $1,000+ at full price (typical price, or retail when new for
-    # pre-owned), at least half off. "Normally $5,000, today $700."
+    # worth $1,000+ at full price (typical price or original retail), at
+    # least half off. "Normally $5,000, today $700."
     min_reference_usd: 1000.0
     min_discount_pct: 50.0
     max_usd: 25000.0              # cap on today's price
@@ -93,17 +97,13 @@ legacy_categories:
   - "Workspace & Hobby"
 
 # Retailers whose listings can pass the quality gate without star ratings.
-# quality_basis: authorized_retailer | authenticated_resale |
-#   certified_refurbished | independent_retailer
+# quality_basis: authorized_retailer | independent_retailer
+# Resale and refurbished shops (The RealReal, Fashionphile, Rebag, Vestiaire,
+# Bob's Watches, Back Market) were removed December 9, 2026: new items only.
 # Independent retailers sell genuine goods but are not authorized dealers for
 # every brand; their drops carry the disclosure below on the product page.
 # Add a retailer here only after checking how it sources and authenticates.
 luxury_merchants:
-  - { name: "The RealReal", quality_basis: authenticated_resale }
-  - { name: "FASHIONPHILE", aliases: ["Fashionphile"], quality_basis: authenticated_resale }
-  - { name: "Rebag", quality_basis: authenticated_resale }
-  - { name: "Vestiaire Collective", quality_basis: authenticated_resale }
-  - { name: "Bob's Watches", aliases: ["Bobs Watches"], quality_basis: authenticated_resale }
   - { name: "Mytheresa", quality_basis: authorized_retailer }
   - { name: "FARFETCH", aliases: ["Farfetch"], quality_basis: authorized_retailer }
   - { name: "MR PORTER", aliases: ["Mr Porter"], quality_basis: authorized_retailer }
@@ -134,7 +134,6 @@ luxury_merchants:
   - { name: "Canada Goose", quality_basis: authorized_retailer }
   - { name: "Swarovski", quality_basis: authorized_retailer }
   - { name: "Coach Outlet", quality_basis: authorized_retailer }
-  - { name: "Back Market", quality_basis: certified_refurbished }
   - name: "Jomashop"
     quality_basis: independent_retailer
     disclosure: "Sold by Jomashop, an independent retailer that is not an authorized dealer for every brand it carries. Jomashop provides its own warranty in place of the manufacturer's."
@@ -157,13 +156,15 @@ luxury_catalog_queries:
   - { query: "camera", category: "Premium Tech & Audio" }
   - { query: "designer sneakers", category: "Designer Fashion & Footwear" }
   - { query: "espresso machine", category: "Luxury Home & Kitchen" }
-  # Showpiece hunting
-  - { query: "pre-owned Rolex", category: "Watches & Jewelry" }
-  - { query: "pre-owned designer bag", category: "Designer Bags & Accessories" }
-  # Entry-level luxury: bags where shoppers save $1,000 or more
-  - { query: "Louis Vuitton bag", category: "Designer Bags & Accessories" }
+  # Entry-level luxury, new only: designer bags on deep sale where shoppers
+  # save $1,000 or more. (Louis Vuitton never discounts new bags, so it's out.)
   - { query: "designer handbag sale", category: "Designer Bags & Accessories" }
   - { query: "Balmain bag", category: "Designer Bags & Accessories" }
+  - { query: "Saint Laurent bag", category: "Designer Bags & Accessories" }
+  - { query: "Valentino Garavani bag", category: "Designer Bags & Accessories" }
+  - { query: "Versace bag", category: "Designer Bags & Accessories" }
+  - { query: "Tom Ford bag", category: "Designer Bags & Accessories" }
+  - { query: "Alexander McQueen bag", category: "Designer Bags & Accessories" }
 
 # Free public Shopify /products.json stores monitored during Phase 1 validation
 shopify_public_watch:
