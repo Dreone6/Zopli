@@ -132,7 +132,7 @@ export default function MemberPortalPage({
               className="z-pill-cat"
               style={
                 state.memberTier === "founding_legacy"
-                  ? { background: "var(--z-orange)", color: "#fff" }
+                  ? { background: "var(--z-orange)", color: "var(--z-ink)" }
                   : { background: "#e0f2fe", color: "var(--z-sky-ink)" }
               }
             >

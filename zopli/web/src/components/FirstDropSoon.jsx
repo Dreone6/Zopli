@@ -13,7 +13,7 @@ export default function FirstDropSoon({ loading, subscribedEmail, onSubscribed, 
         {!loading && (
           <p className="z-page-sub" style={{ maxWidth: 620, margin: "12px auto 0" }}>
             One item a day, picked like a find at a luxury bazaar. Zopli features a single designer piece,
-            one-of-a-kind vintage find or premium gadget at a price we check against its real history: bags, watches, jewelry, fashion and top-tier tech from retailers that
+            piece of fine jewelry or premium gadget, always new, at a price we check against its real history: bags, watches, jewelry, fashion and top-tier tech from retailers that
             stand behind what they sell. Most days land between $150 and $1,000. Every Friday is the Showpiece:
             one piece worth $1,000 or more at full price, at half off or better. You buy directly from the
             retailer; no Zopli account is needed.
