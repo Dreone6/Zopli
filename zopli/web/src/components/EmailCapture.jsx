@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { submitSubscriberEmail } from "../lib/storage";
 import { supabase } from "../lib/supabase";
+import { signupSource } from "../lib/attribution";
 import { ZopliArrowRightIcon, ZopliCheckBadgeIcon } from "./ZopliIcons";
 
 function cameBackConfirmed() {
@@ -28,14 +29,18 @@ export default function EmailCapture({ subscribedEmail, onSubscribed, navigate }
     if (!cleaned || !cleaned.includes("@") || submitting) return;
     setSubmitting(true);
     setError("");
-    const updated = await submitSubscriberEmail(cleaned, "today_page");
+    const updated = await submitSubscriberEmail(cleaned, signupSource("today_page"));
     if (supabase) {
       const { error: authError } = await supabase.auth.signInWithOtp({
         email: cleaned,
         options: { emailRedirectTo: `${window.location.origin}/?confirmed=1`, shouldCreateUser: true },
       });
       if (authError) {
-        setError("We saved your address but could not send the confirmation email. Please try again in a few minutes.");
+        setError(
+          authError.status === 429
+            ? "Lots of people are signing up right now. We saved your address; try again in a few minutes to get your confirmation email."
+            : "We saved your address but could not send the confirmation email. Please try again in a few minutes."
+        );
         setSubmitting(false);
         return;
       }
