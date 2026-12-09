@@ -30,6 +30,24 @@ CANDIDATE = {  # staged drop candidates: (date, tag) -> id for the share card
     ("2026-12-15","ElieSaab"): "f0fd1819-bb25-49b5-9210-a7d733066c99",
     ("2026-12-18","MaisonMargiela"): "97098d4c-0784-4925-8ce6-f5b9dca78401",
 }
+HF = "https://d2ol7oe51mr4n9.cloudfront.net/user_3G8cbmmifcWVqzSC8KibofcyHUT/"
+REELS = {  # candidate id -> daily drop reel (also stored in the drop_reels table)
+    "ca4399b9-7969-41de-bddd-23471f28e107": HF + "82abd7b7-136c-49da-b25b-18a23fad2aaa.mp4",
+    "a91524eb-876d-44fb-8d67-8073374f5ea8": HF + "d9b53503-bc18-4f38-a59c-f7c0cb386ca1.mp4",
+    "24adb284-da99-43a7-83cf-c8d6415dbd34": HF + "feea0156-2c10-48aa-9d33-61a124fb2e66.mp4",
+    "06d481f7-595c-453b-a76a-274b935935f8": HF + "708d354d-c107-4767-86a1-82dbbf749858.mp4",
+    "b2575773-a2d0-4b68-965f-a20cb12e4eb6": HF + "7d0da899-9983-4152-a369-699506d0d5ba.mp4",
+    "a3b95297-e4e9-4202-8df0-431e9f836c02": HF + "a604b3eb-29b6-4b8e-8380-24b8476d1078.mp4",
+    "68fd10de-57b7-45df-a199-8bf931c7e7a9": HF + "bc59de4a-0e8f-4de4-9a58-f0c76b9bf0ef.mp4",
+    "4ce7886e-d7f7-469b-8770-88c5e8d3f3cc": HF + "d3a409cf-0f5d-418d-bc65-a2b7b4a7a004.mp4",
+    "c452056b-ff34-42d2-9c38-3dd12d8618b8": HF + "9547a1b8-4f00-4b71-b551-ea1d78885c75.mp4",
+    "befaf3bf-b429-40a8-8436-582faf0e46aa": HF + "a44890ad-84be-4e48-9019-b600087a7bf2.mp4",
+    "4b794f77-13ec-47bd-b848-ac8c38cbe41c": HF + "2112560b-5083-423f-882d-31639e9e8f63.mp4",
+    "cc7da4b6-31ea-4833-85fe-010678c18c31": HF + "cb3f733a-e44e-4e1f-a9ec-6e387a9375eb.mp4",
+    "f4f9275b-9bc7-4fc4-9b39-09161776084f": HF + "14c3e4d1-7b97-44f0-9711-66d0d02835b4.mp4",
+    "f0fd1819-bb25-49b5-9210-a7d733066c99": HF + "6b1d9f1f-c502-4c3b-8a3e-3ea66f1156a3.mp4",
+    "97098d4c-0784-4925-8ce6-f5b9dca78401": HF + "d8c2bb0c-e336-4ec7-9d5b-0eec252cfe6c.mp4",
+}
 SOCIAL_DIR = "/home/claude/zopli/zopli/web/public/images/social/"
 import os
 
@@ -37,6 +55,8 @@ def media_for(r):
     """Picture URLs and alt texts for a post, plus the format to publish as."""
     if r["kind"] == "Drop":
         cid = CANDIDATE[(r["date"], r["tag"])]
+        if cid in REELS:  # the daily drop reel (9:16 video) made from the real product photo
+            return "Reel", [REELS[cid]], [""]
         return "Post", [f"{SITE}/card/feed/{cid}.png"], [r["title"].split(": ",1)[1] + ", with today's price and savings"]
     d, f = r["date"], r["fmt"]
     if f == "Post":
