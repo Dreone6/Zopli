@@ -45,6 +45,12 @@ function goHome(res) {
   return res.status(302).end();
 }
 
+// Supabase's sb_publishable_/sb_secret_ keys are not JWTs: send them only as
+// `apikey`. Legacy JWT keys (eyJ...) also go in Authorization, as before.
+function keyHeaders(key) {
+  return String(key).startsWith("eyJ") ? { apikey: key, Authorization: `Bearer ${key}` } : { apikey: key };
+}
+
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   res.setHeader("X-Robots-Tag", "noindex, nofollow");
@@ -55,10 +61,10 @@ export default async function handler(req, res) {
   const subId = typeof subRaw === "string" && /^zpl_[a-z0-9]{4,32}$/i.test(subRaw) ? subRaw : null;
 
   const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
-  const anonKey = process.env.VITE_SUPABASE_ANON_KEY;
+  const anonKey = process.env.VITE_SUPABASE_PUBLISHABLE_KEY || process.env.VITE_SUPABASE_ANON_KEY;
   if (!slug || !supabaseUrl || !anonKey) return goHome(res);
 
-  const headers = { apikey: anonKey, Authorization: `Bearer ${anonKey}` };
+  const headers = keyHeaders(anonKey);
 
   let drop = null;
   try {

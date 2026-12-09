@@ -1,7 +1,15 @@
 import { createClient } from "@supabase/supabase-js";
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || "";
-const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || "";
+// Publishable key (sb_publishable_...) replaces the legacy anon key, which Supabase retires at the end of 2026.
+const supabaseAnonKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || import.meta.env.VITE_SUPABASE_ANON_KEY || "";
+
+/** Headers for raw REST calls with the public key. New sb_ keys are not JWTs, so they go in `apikey` only. */
+export function publicKeyHeaders() {
+  return supabaseAnonKey.startsWith("eyJ")
+    ? { apikey: supabaseAnonKey, Authorization: `Bearer ${supabaseAnonKey}` }
+    : { apikey: supabaseAnonKey };
+}
 
 export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseAnonKey);
 

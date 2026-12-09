@@ -6,6 +6,8 @@
  * - Supabase Auth (Google OAuth + Magic Link) + Beehiiv + Stripe API integration helpers
  */
 
+import { publicKeyHeaders } from "./supabase";
+
 const STORAGE_KEY = "zopli_state_v2";
 
 function todayKey() {
@@ -175,14 +177,13 @@ export function logBuyItNowClick(state, drop) {
       : [entry, ...state.shoppingActivity];
 
   const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
-  const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+  const supabaseKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || import.meta.env.VITE_SUPABASE_ANON_KEY;
   if (supabaseUrl && supabaseKey) {
     fetch(`${supabaseUrl}/rest/v1/outbound_clicks`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        apikey: supabaseKey,
-        Authorization: `Bearer ${supabaseKey}`,
+        ...publicKeyHeaders(),
         Prefer: "return=minimal",
       },
       body: JSON.stringify({
@@ -248,7 +249,7 @@ export function buildCleanBuyUrl(drop, memberSubId) {
 export async function submitSubscriberEmail(email, source = "homepage", extra = {}) {
   const clean = email.trim().toLowerCase();
   const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
-  const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+  const supabaseKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || import.meta.env.VITE_SUPABASE_ANON_KEY;
   const beehiivEndpoint = import.meta.env.VITE_BEEHIIV_FORM_ENDPOINT;
 
   const current = loadZopliState();
@@ -259,8 +260,7 @@ export async function submitSubscriberEmail(email, source = "homepage", extra = 
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          apikey: supabaseKey,
-          Authorization: `Bearer ${supabaseKey}`,
+          ...publicKeyHeaders(),
           Prefer: "return=minimal",
         },
         body: JSON.stringify({

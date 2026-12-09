@@ -20,6 +20,12 @@ function page(res, status, title, body) {
 <p><a href="/" style="color:#1d1d1f">Back to zopli.io</a></p></body></html>`);
 }
 
+// Supabase's sb_publishable_/sb_secret_ keys are not JWTs: send them only as
+// `apikey`. Legacy JWT keys (eyJ...) also go in Authorization, as before.
+function keyHeaders(key) {
+  return String(key).startsWith("eyJ") ? { apikey: key, Authorization: `Bearer ${key}` } : { apikey: key };
+}
+
 export default async function handler(req, res) {
   const raw = Array.isArray(req.query.t) ? req.query.t[0] : req.query.t;
   const token = typeof raw === "string" && TOKEN_RE.test(raw) ? raw.toLowerCase() : null;
@@ -35,13 +41,13 @@ export default async function handler(req, res) {
   }
 
   const base = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || "").replace(/\/$/, "");
-  const anon = process.env.VITE_SUPABASE_ANON_KEY;
+  const anon = process.env.VITE_SUPABASE_PUBLISHABLE_KEY || process.env.VITE_SUPABASE_ANON_KEY;
   if (!base || !anon) return page(res, 503, "Try again shortly", "<p>We could not reach the subscriber list. Please try the link again in a few minutes.</p>");
 
   try {
     const resp = await fetch(`${base}/rest/v1/rpc/unsubscribe_by_token`, {
       method: "POST",
-      headers: { apikey: anon, Authorization: `Bearer ${anon}`, "Content-Type": "application/json" },
+      headers: { ...keyHeaders(anon), "Content-Type": "application/json" },
       body: JSON.stringify({ p_token: token }),
     });
     if (!resp.ok) throw new Error(String(resp.status));

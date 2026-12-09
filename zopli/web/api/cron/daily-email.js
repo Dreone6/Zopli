@@ -93,14 +93,19 @@ Prices can change at the retailer. Zopli may earn a commission when you buy thro
   return { subject, html, text };
 }
 
+// Supabase's sb_publishable_/sb_secret_ keys are not JWTs: send them only as
+// `apikey`. Legacy JWT keys (eyJ...) also go in Authorization, as before.
+function keyHeaders(key) {
+  return String(key).startsWith("eyJ") ? { apikey: key, Authorization: `Bearer ${key}` } : { apikey: key };
+}
+
 async function supa(path, init = {}) {
   const base = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || "").replace(/\/$/, "");
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   const resp = await fetch(`${base}${path}`, {
     ...init,
     headers: {
-      apikey: key,
-      Authorization: `Bearer ${key}`,
+      ...keyHeaders(key),
       "Content-Type": "application/json",
       ...init.headers,
     },
