@@ -11,7 +11,7 @@ const BASIS_LABEL = {
 
 function money(value) {
   const n = Number(value);
-  return Number.isFinite(n) ? `$${n.toFixed(2)}` : "n/a";
+  return Number.isFinite(n) ? `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : "n/a";
 }
 
 /**
@@ -21,6 +21,23 @@ function money(value) {
  * becomes a read-only record.
  * All permission checks happen in the database (is_zopli_admin), never here.
  */
+const QUEUE_DAYS = 15;
+
+function nyDate(offsetDays) {
+  const ny = new Date(new Date().toLocaleString("en-US", { timeZone: "America/New_York" }));
+  ny.setDate(ny.getDate() + offsetDays);
+  return `${ny.getFullYear()}-${String(ny.getMonth() + 1).padStart(2, "0")}-${String(ny.getDate()).padStart(2, "0")}`;
+}
+
+function dayLabel(isoDate) {
+  return new Date(`${isoDate}T12:00:00Z`).toLocaleDateString("en-US", {
+    weekday: "long",
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+  });
+}
+
 export default function DailyApprovalPanel({ membershipGate }) {
   const [session, setSession] = useState(null);
   const [isAdmin, setIsAdmin] = useState(null);
@@ -37,15 +54,19 @@ export default function DailyApprovalPanel({ membershipGate }) {
     return () => sub?.subscription?.unsubscribe();
   }, []);
 
+  // Every day from today through two weeks out, so nothing pending is hidden
+  // behind a day that is already decided.
   const loadQueue = useCallback(async () => {
     setLoading(true);
-    const { data, error } = await supabase.rpc("list_drop_candidates", { p_date: null });
+    const dates = Array.from({ length: QUEUE_DAYS }, (_, i) => nyDate(i));
+    const results = await Promise.all(dates.map((d) => supabase.rpc("list_drop_candidates", { p_date: d })));
     setLoading(false);
-    if (error) {
-      setNotice(`Could not load candidates: ${error.message}`);
+    const failed = results.find((r) => r.error);
+    if (failed) {
+      setNotice(`Could not load candidates: ${failed.error.message}`);
       return;
     }
-    setCandidates(data || []);
+    setCandidates(results.flatMap((r) => r.data || []));
   }, []);
 
   useEffect(() => {
@@ -124,108 +145,122 @@ export default function DailyApprovalPanel({ membershipGate }) {
     );
   } else if (loading) {
     body = <p>Loading candidates…</p>;
-  } else if (candidates.length === 0) {
-    body = (
-      <div>
-        <ManualDropForm onStaged={loadQueue} />
-        <p>No candidates waiting. The engine stages the next top 3 after its daily run, or add one by hand above.</p>
-      </div>
-    );
   } else {
-    const target = candidates[0].target_date;
+    const byDate = candidates.reduce((acc, c) => {
+      (acc[c.target_date] = acc[c.target_date] || []).push(c);
+      return acc;
+    }, {});
+    const days = Object.keys(byDate).sort();
     body = (
       <div>
-        <ManualDropForm onStaged={loadQueue} />
-        <p style={{ marginBottom: 12 }}>
-          Candidates for <strong>{target}</strong>.{" "}
-          {autoMode
-            ? "Automatic mode is on: member votes and the score pick the winner."
-            : "Pick one. The other two are declined automatically."}
-        </p>
-        <div className="z-data-table-wrap">
-          <table className="z-data-table">
-            <thead>
-              <tr>
-                <th>#</th>
-                <th>Product</th>
-                <th>Price / reference</th>
-                <th>Quality</th>
-                <th>Score</th>
-                <th>Decision</th>
-              </tr>
-            </thead>
-            <tbody>
-              {candidates.map((c) => {
-                const p = c.payload || {};
-                return (
-                  <tr key={c.id}>
-                    <td>{c.slot}</td>
-                    <td>
-                      <strong>{p.title}</strong>
-                      {p.drop_type === "showpiece" && (
-                        <span style={{ marginLeft: 6, fontSize: 11, fontWeight: 700, padding: "2px 8px", borderRadius: 999, background: "var(--z-ink)", color: "#fff" }}>
-                          SHOWPIECE
-                        </span>
-                      )}
-                      <div style={{ fontSize: 12, color: "var(--z-ink-muted)" }}>
-                        {p.category} · {p.merchant_name} · {p.affiliate_network}
+        {days.length === 0 ? (
+          <p>No candidates for the next two weeks. The engine stages the next top 3 after its daily run, or add one by hand below.</p>
+        ) : (
+          days.map((day) => {
+            const list = byDate[day].sort((a, b) => a.slot - b.slot);
+            const published = list.find((c) => c.status === "approved");
+            const pending = list.filter((c) => c.status === "pending");
+            const showpiece = list.some((c) => c.payload?.drop_type === "showpiece");
+            return (
+              <div key={day} style={{ marginBottom: 28 }}>
+                <h2 style={{ fontSize: 18, margin: "0 0 4px" }}>
+                  {dayLabel(day)}
+                  {showpiece && (
+                    <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 700, padding: "2px 8px", borderRadius: 999, background: "var(--z-ink)", color: "#fff", verticalAlign: "middle" }}>
+                      SHOWPIECE
+                    </span>
+                  )}
+                </h2>
+                <p style={{ margin: "0 0 10px", fontSize: 13.5, color: "var(--z-ink-muted)" }}>
+                  {published
+                    ? `Published: ${published.payload?.title || "a drop"}.`
+                    : pending.length
+                      ? autoMode
+                        ? "Automatic mode: member votes and the score pick the winner."
+                        : `Pick one of ${pending.length}. The others are declined automatically.`
+                      : "Nothing pending."}
+                </p>
+                <div style={{ display: "grid", gap: 12 }}>
+                  {list.map((c) => {
+                    const p = c.payload || {};
+                    const off = Math.round(Number(p.discount_vs_90d_pct) || 0);
+                    return (
+                      <div
+                        key={c.id}
+                        style={{
+                          display: "flex",
+                          gap: 12,
+                          padding: 12,
+                          border: "1px solid var(--z-border, #e5e5e5)",
+                          borderRadius: 12,
+                          background: c.status === "approved" ? "rgba(22,163,74,0.06)" : "var(--z-surface, #fff)",
+                          opacity: c.status === "rejected" ? 0.55 : 1,
+                        }}
+                      >
+                        {p.image_url ? (
+                          <img src={p.image_url} alt="" style={{ width: 84, height: 84, objectFit: "contain", borderRadius: 8, background: "#f6f6f6", flexShrink: 0 }} />
+                        ) : null}
+                        <div style={{ minWidth: 0, flex: 1 }}>
+                          <strong style={{ display: "block", lineHeight: 1.3 }}>{p.title}</strong>
+                          <div style={{ fontSize: 12.5, color: "var(--z-ink-muted)", margin: "2px 0 4px" }}>
+                            {p.merchant_name} · {BASIS_LABEL[p.quality_basis] || p.quality_basis}
+                            {p.rating != null ? ` · ${p.rating}★ (${Number(p.review_count || 0).toLocaleString()})` : ""}
+                          </div>
+                          <div style={{ fontSize: 15 }}>
+                            <strong>{money(p.current_price)}</strong>{" "}
+                            <span style={{ textDecoration: "line-through", color: "var(--z-ink-muted)" }}>{money(p.typical_90d_price)}</span>{" "}
+                            <span style={{ color: "var(--z-green)", fontWeight: 700 }}>-{off}%</span>
+                          </div>
+                          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", marginTop: 8 }}>
+                            {p.affiliate_url && (
+                              <a href={p.affiliate_url} target="_blank" rel="noopener noreferrer" style={{ fontSize: 13 }}>
+                                Check listing
+                              </a>
+                            )}
+                            {c.status === "pending" ? (
+                              <>
+                                {!autoMode && (
+                                  <button
+                                    type="button"
+                                    className="z-btn-orange"
+                                    style={{ padding: "6px 14px", fontSize: 13 }}
+                                    disabled={busyId !== null}
+                                    onClick={() => handleApprove(c)}
+                                  >
+                                    {busyId === c.id ? "Working…" : "Approve"}
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  className="z-btn-ghost"
+                                  style={{ padding: "6px 14px", fontSize: 13 }}
+                                  disabled={busyId !== null}
+                                  onClick={() => handleDiscard(c)}
+                                >
+                                  Remove
+                                </button>
+                              </>
+                            ) : (
+                              <span className={c.status === "approved" ? "z-ship-pill" : "z-comp-tag"}>
+                                {c.status === "approved" ? "Published" : "Declined"}
+                              </span>
+                            )}
+                          </div>
+                        </div>
                       </div>
-                      {p.affiliate_url && (
-                        <a href={p.affiliate_url} target="_blank" rel="noopener noreferrer" style={{ fontSize: 12 }}>
-                          Check listing
-                        </a>
-                      )}
-                    </td>
-                    <td>
-                      {money(p.current_price)} / {money(p.typical_90d_price)}{" "}
-                      <span style={{ color: "var(--z-green)" }}>(-{Math.round(Number(p.discount_vs_90d_pct) || 0)}%)</span>
-                    </td>
-                    <td>
-                      {p.rating != null
-                        ? `${p.rating} (${Number(p.review_count || 0).toLocaleString()})`
-                        : BASIS_LABEL[p.quality_basis] || "n/a"}
-                    </td>
-                    <td>
-                      <strong>{c.final_z_score == null ? "Manual" : Number(c.final_z_score).toFixed(1)}</strong>
-                    </td>
-                    <td>
-                      {c.status === "pending" ? (
-                        autoMode ? (
-                          <span>Waiting for auto pick</span>
-                        ) : (
-                          <button
-                            type="button"
-                            className="z-btn-orange"
-                            style={{ padding: "6px 12px", fontSize: 12.5 }}
-                            disabled={busyId !== null}
-                            onClick={() => handleApprove(c)}
-                          >
-                            {busyId === c.id ? "Working…" : "Approve"}
-                          </button>
-                        )
-                      ) : null}
-                      {c.status === "pending" ? (
-                        <button
-                          type="button"
-                          className="z-btn-ghost"
-                          style={{ padding: "6px 12px", fontSize: 12.5, marginLeft: 6 }}
-                          disabled={busyId !== null}
-                          onClick={() => handleDiscard(c)}
-                        >
-                          Remove
-                        </button>
-                      ) : (
-                        <span className={c.status === "approved" ? "z-ship-pill" : "z-comp-tag"}>
-                          {c.status === "approved" ? "Published" : "Declined"}
-                        </span>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })
+        )}
+        <details style={{ marginTop: 8 }}>
+          <summary style={{ cursor: "pointer", fontWeight: 700 }}>Add a product by hand</summary>
+          <div style={{ marginTop: 12 }}>
+            <ManualDropForm onStaged={loadQueue} />
+          </div>
+        </details>
       </div>
     );
   }
