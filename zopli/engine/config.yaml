@@ -12,8 +12,27 @@ quality_gate:
   block_restricted_coupons: true
   max_estimated_return_rate: 0.12
   # Luxury lane (December 9, 2026): premium goods, sometimes high-ticket.
+  # Absolute limits for any drop. Which prices fit a given day is set by
+  # price_strategy below.
   min_price_usd: 75.0
-  max_price_usd: 7500.0
+  max_price_usd: 25000.0
+
+# Price strategy (December 9, 2026). Most days feature attainable luxury, the
+# range where people actually buy. One day a week is the Showpiece: a
+# high-ticket grail (a Rolex, a Hermes bag) for buzz and shares.
+# Prices are landed prices (price plus shipping), in USD.
+price_strategy:
+  everyday:
+    min_usd: 75.0
+    max_usd: 2000.0               # pricier finds wait for the Showpiece
+    sweet_spot_min_usd: 150.0
+    sweet_spot_max_usd: 1000.0
+    off_sweet_spot_penalty: 10.0  # soft points off outside the sweet spot
+  showpiece:
+    weekday: friday               # monday ... sunday
+    min_usd: 1000.0
+    max_usd: 25000.0
+    # If nothing qualifies, the day falls back to an everyday drop.
 
 scoring_weights:
   # Stage 2 Composite Z_score (sums to 1.00)
@@ -69,6 +88,7 @@ luxury_merchants:
   - { name: "FASHIONPHILE", aliases: ["Fashionphile"], quality_basis: authenticated_resale }
   - { name: "Rebag", quality_basis: authenticated_resale }
   - { name: "Vestiaire Collective", quality_basis: authenticated_resale }
+  - { name: "Bob's Watches", aliases: ["Bobs Watches"], quality_basis: authenticated_resale }
   - { name: "Mytheresa", quality_basis: authorized_retailer }
   - { name: "FARFETCH", aliases: ["Farfetch"], quality_basis: authorized_retailer }
   - { name: "MR PORTER", aliases: ["Mr Porter"], quality_basis: authorized_retailer }
@@ -122,6 +142,9 @@ luxury_catalog_queries:
   - { query: "camera", category: "Premium Tech & Audio" }
   - { query: "designer sneakers", category: "Designer Fashion & Footwear" }
   - { query: "espresso machine", category: "Luxury Home & Kitchen" }
+  # Showpiece hunting
+  - { query: "pre-owned Rolex", category: "Watches & Jewelry" }
+  - { query: "pre-owned designer bag", category: "Designer Bags & Accessories" }
 
 # Free public Shopify /products.json stores monitored during Phase 1 validation
 shopify_public_watch:

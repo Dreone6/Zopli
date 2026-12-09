@@ -162,6 +162,11 @@ export default function DailyApprovalPanel({ membershipGate }) {
                     <td>{c.slot}</td>
                     <td>
                       <strong>{p.title}</strong>
+                      {p.drop_type === "showpiece" && (
+                        <span style={{ marginLeft: 6, fontSize: 11, fontWeight: 700, padding: "2px 8px", borderRadius: 999, background: "var(--z-ink)", color: "#fff" }}>
+                          SHOWPIECE
+                        </span>
+                      )}
                       <div style={{ fontSize: 12, color: "var(--z-ink-muted)" }}>
                         {p.category} · {p.merchant_name} · {p.affiliate_network}
                       </div>

@@ -51,11 +51,16 @@ export function buildEmail(drop, { siteUrl, unsubscribeUrl, mailingAddress }) {
   const condition = drop.item_condition === "pre_owned_authenticated"
     ? "Pre-owned, authenticated by the seller. "
     : drop.item_condition === "certified_refurbished" ? "Certified refurbished. " : "";
-  const subject = `Today on Zopli: ${drop.brand}, ${pct}% below ${drop.price_basis === "new_retail" ? "retail" : "its usual price"}`;
+  const showpiece = drop.drop_type === "showpiece";
+  const below = `${pct}% below ${drop.price_basis === "new_retail" ? "retail" : "its usual price"}`;
+  const subject = showpiece
+    ? `This week's Showpiece: ${drop.brand}, ${below}`
+    : `Today on Zopli: ${drop.brand}, ${below}`;
+  const headerLabel = `ZOPLI · ${showpiece ? "THE WEEKLY SHOWPIECE" : `DROP #${String(drop.drop_number).padStart(3, "0")}`}`;
   const firstParagraph = String(drop.vendor_description || "").split(/\n\s*\n/)[0]?.trim() || "";
 
   const text = [
-    `Drop #${String(drop.drop_number).padStart(3, "0")}: ${drop.title}`,
+    `${showpiece ? "This week's Showpiece" : `Drop #${String(drop.drop_number).padStart(3, "0")}`}: ${drop.title}`,
     `${money(drop.current_price)} at ${drop.merchant_name}, ${pct}% below ${reference} (${money(drop.typical_90d_price)}).`,
     condition + (drop.quality_note || ""),
     firstParagraph,
@@ -69,7 +74,7 @@ export function buildEmail(drop, { siteUrl, unsubscribeUrl, mailingAddress }) {
   const html = `<!doctype html><html><body style="margin:0;background:#f6f5f2;font-family:Helvetica,Arial,sans-serif;color:#1d1d1f">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px">
 <table role="presentation" width="100%" style="max-width:560px;background:#ffffff;border-radius:14px;overflow:hidden" cellpadding="0" cellspacing="0">
-<tr><td style="padding:18px 24px;background:#ff6b00;color:#ffffff;font-weight:700;letter-spacing:.04em">ZOPLI · DROP #${escapeHtml(String(drop.drop_number).padStart(3, "0"))}</td></tr>
+<tr><td style="padding:18px 24px;background:${showpiece ? "#1d1d1f" : "#ff6b00"};color:#ffffff;font-weight:700;letter-spacing:.04em">${escapeHtml(headerLabel)}</td></tr>
 ${drop.image_url ? `<tr><td><a href="${escapeHtml(link)}"><img src="${escapeHtml(drop.image_url)}" alt="${escapeHtml(drop.title)}" width="560" style="display:block;width:100%;height:auto;border:0"></a></td></tr>` : ""}
 <tr><td style="padding:24px">
 <p style="margin:0 0 6px;font-size:13px;color:#6e6e73;text-transform:uppercase;letter-spacing:.06em">${escapeHtml(drop.brand)} · ${escapeHtml(drop.category)}</p>

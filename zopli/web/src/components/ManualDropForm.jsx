@@ -24,6 +24,7 @@ const RETAILER_BASIS = {
   FASHIONPHILE: "authenticated_resale",
   Rebag: "authenticated_resale",
   "Vestiaire Collective": "authenticated_resale",
+  "Bob's Watches": "authenticated_resale",
   Mytheresa: "authorized_retailer",
   FARFETCH: "authorized_retailer",
   "MR PORTER": "authorized_retailer",
@@ -77,6 +78,39 @@ const CONDITION_FOR_BASIS = {
   certified_refurbished: "certified_refurbished",
 };
 
+// Mirrors price_strategy in engine/config.yaml.
+const PRICE_STRATEGY = {
+  showpieceWeekday: 5, // Friday (0 = Sunday)
+  showpieceWeekdayName: "Fridays",
+  everydayMax: 2000,
+  sweetSpotMin: 150,
+  sweetSpotMax: 1000,
+  showpieceMin: 1000,
+};
+
+function dropTypeFor(isoDate) {
+  const day = new Date(`${isoDate}T12:00:00Z`).getUTCDay();
+  return day === PRICE_STRATEGY.showpieceWeekday ? "showpiece" : "everyday";
+}
+
+function priceFit(price, dropType) {
+  const p = Number(price);
+  if (!p) return null;
+  const { everydayMax, sweetSpotMin, sweetSpotMax, showpieceMin, showpieceWeekdayName } = PRICE_STRATEGY;
+  if (dropType === "showpiece") {
+    return p >= showpieceMin
+      ? { ok: true, text: "Showpiece price range." }
+      : { ok: false, text: `Showpieces should be $${showpieceMin.toLocaleString()} or more.` };
+  }
+  if (p > everydayMax) {
+    return { ok: false, text: `Over $${everydayMax.toLocaleString()}: save it for the Showpiece (${showpieceWeekdayName}).` };
+  }
+  if (p < sweetSpotMin || p > sweetSpotMax) {
+    return { ok: false, text: `Outside the $${sweetSpotMin} to $${sweetSpotMax.toLocaleString()} sweet spot. Fine for a standout deal.` };
+  }
+  return { ok: true, text: `In the $${sweetSpotMin} to $${sweetSpotMax.toLocaleString()} sweet spot.` };
+}
+
 function tomorrowInNewYork() {
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit",
@@ -86,6 +120,7 @@ function tomorrowInNewYork() {
 
 const EMPTY = {
   date: tomorrowInNewYork(),
+  drop_type: dropTypeFor(tomorrowInNewYork()),
   title: "",
   brand: "",
   merchant_name: "",
@@ -133,6 +168,7 @@ export default function ManualDropForm({ onStaged }) {
     return Math.round(((ref - now) / ref) * 1000) / 10;
   }, [form.current_price, form.typical_90d_price]);
   const needed = isNew ? 20 : 30;
+  const fit = priceFit(form.current_price, form.drop_type);
 
   function set(key) {
     return (e) => {
@@ -140,6 +176,7 @@ export default function ManualDropForm({ onStaged }) {
       setForm((f) => {
         const next = { ...f, [key]: value };
         if (key === "merchant_name" && RETAILER_BASIS[value]) next.quality_basis = RETAILER_BASIS[value];
+        if (key === "date" && value) next.drop_type = dropTypeFor(value);
         return next;
       });
     };
@@ -175,6 +212,7 @@ export default function ManualDropForm({ onStaged }) {
       promo_code: form.promo_code,
       vendor_description: form.vendor_description,
       editorial_markdown: editorial,
+      drop_type: form.drop_type,
     };
     const { error } = await supabase.rpc("admin_stage_manual_candidate", { p_date: form.date, p_payload: payload });
     setBusy(false);
@@ -183,7 +221,7 @@ export default function ManualDropForm({ onStaged }) {
       return;
     }
     setMessage(`Added "${form.title}" to the queue for ${form.date}. Approve it below when you're ready.`);
-    setForm({ ...EMPTY, date: form.date });
+    setForm({ ...EMPTY, date: form.date, drop_type: form.drop_type });
     if (onStaged) onStaged();
   }
 
@@ -198,6 +236,12 @@ export default function ManualDropForm({ onStaged }) {
         <form onSubmit={handleSubmit} style={{ display: "grid", gap: 12, marginTop: 12, maxWidth: 640 }}>
           <Field label="Drop date" hint="New York date the drop goes live.">
             <input type="date" required value={form.date} onChange={set("date")} className="z-input" style={input} />
+          </Field>
+          <Field label="Drop type" hint={`${PRICE_STRATEGY.showpieceWeekdayName} are the weekly Showpiece ($${PRICE_STRATEGY.showpieceMin.toLocaleString()}+). Other days favor $${PRICE_STRATEGY.sweetSpotMin} to $${PRICE_STRATEGY.sweetSpotMax.toLocaleString()}.`}>
+            <select value={form.drop_type} onChange={set("drop_type")} className="z-input" style={input}>
+              <option value="everyday">Everyday</option>
+              <option value="showpiece">Weekly Showpiece</option>
+            </select>
           </Field>
           <Field label="Product title">
             <input required value={form.title} onChange={set("title")} className="z-input" style={input} placeholder="Louis Vuitton Neverfull MM" />
@@ -277,6 +321,11 @@ export default function ManualDropForm({ onStaged }) {
           {discount !== null && (
             <p style={{ margin: 0, fontSize: 13.5, color: discount >= needed ? "var(--z-green)" : "var(--z-red, #b42318)" }}>
               {discount}% below {isNew ? "the typical price" : "retail when new"} ({needed}% needed).
+            </p>
+          )}
+          {fit && (
+            <p style={{ margin: 0, fontSize: 13.5, color: fit.ok ? "var(--z-green)" : "var(--z-orange, #c2410c)" }}>
+              {fit.text}
             </p>
           )}
           <Field label="Promo code (optional)">

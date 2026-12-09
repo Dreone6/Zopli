@@ -691,6 +691,16 @@ a {
   color: var(--z-green);
 }
 
+/* The weekly Showpiece: a high-ticket grail, set apart in ink */
+.z-meta-showpiece {
+  color: var(--z-ink);
+}
+
+.z-pill-cat.z-pill-showpiece {
+  background: var(--z-ink);
+  color: #ffffff;
+}
+
 .z-hero-title {
   font-family: var(--font-display);
   font-size: clamp(26px, 3.2vw, 36px);

@@ -317,3 +317,69 @@ def test_preowned_must_be_priced_against_new_retail() -> None:
 def test_reviewed_products_still_use_the_star_floor() -> None:
     gate = evaluate_stage1_gate(_base_good_deal(rating=3.9), load_config())
     assert not gate.passed
+
+
+# Price strategy: everyday sweet spot and the weekly Showpiece (December 9, 2026)
+
+def test_showpiece_weekday_comes_from_config() -> None:
+    from datetime import date
+
+    from scorer import drop_type_for
+
+    cfg = load_config()
+    assert cfg["price_strategy"]["showpiece"]["weekday"] == "friday"
+    assert drop_type_for(date(2026, 12, 11), cfg) == "showpiece"  # Friday
+    assert drop_type_for(date(2026, 12, 10), cfg) == "everyday"  # Thursday
+
+
+def test_everyday_penalizes_prices_outside_the_sweet_spot() -> None:
+    cfg = load_config()
+    penalty = cfg["price_strategy"]["everyday"]["off_sweet_spot_penalty"]
+    in_spot = score_candidate(_base_good_deal(current_price=400.0, typical_90d_price=600.0), cfg)
+    cheap = score_candidate(_base_good_deal(current_price=99.0, typical_90d_price=149.0), cfg)
+    pricey = score_candidate(_luxury_deal(current_price=1300.0, typical_90d_price=2030.0), cfg)
+    assert in_spot.price_fit_penalty == 0.0
+    assert cheap.price_fit_penalty == penalty and cheap.fits_slot
+    assert pricey.price_fit_penalty == penalty and pricey.fits_slot
+    assert round(pricey.base_z_score - pricey.final_z_score, 2) == penalty
+
+
+def test_everyday_holds_grails_for_the_showpiece() -> None:
+    cfg = load_config()
+    grail = _luxury_deal(sku="ROLEX-1", title="Rolex Submariner", merchant_name="Bob's Watches",
+                         category="Watches & Jewelry", current_price=9800.0, typical_90d_price=14500.0,
+                         list_msrp=14500.0)
+    everyday_pick = _luxury_deal(sku="COACH-1", title="Coach Tabby 26", current_price=245.0,
+                                 typical_90d_price=495.0, list_msrp=495.0)
+    result = rank_daily_shortlist([grail, everyday_pick], cfg=cfg, drop_type="everyday")
+    assert result["drop_type"] == "everyday"
+    assert [f["sku"] for f in result["top_finalists"]] == ["COACH-1"]
+    assert result["rejection_receipt"]["held_for_other_slot"] == 1
+    assert result["all_passed_count"] == 2  # held, not rejected
+
+    showpiece = rank_daily_shortlist([grail, everyday_pick], cfg=cfg, drop_type="showpiece")
+    assert showpiece["drop_type"] == "showpiece" and not showpiece["showpiece_fallback"]
+    assert [f["sku"] for f in showpiece["top_finalists"]] == ["ROLEX-1"]
+    assert showpiece["top_finalists"][0]["price_fit_penalty"] == 0.0
+
+
+def test_showpiece_day_falls_back_when_nothing_qualifies() -> None:
+    cfg = load_config()
+    result = rank_daily_shortlist(build_demo_candidates(), cfg=cfg, drop_type="showpiece")
+    assert result["showpiece_fallback"] is True
+    assert result["drop_type"] == "everyday"
+    assert len(result["top_finalists"]) == 3
+
+
+def test_staged_payload_carries_drop_type() -> None:
+    from stage_candidates import finalist_to_payload
+
+    cfg = load_config()
+    report = rank_daily_shortlist(
+        [_luxury_deal(merchant_name="Bob's Watches", category="Watches & Jewelry",
+                      current_price=9800.0, typical_90d_price=14500.0, list_msrp=14500.0)],
+        cfg=cfg, drop_type="showpiece",
+    )
+    payload = finalist_to_payload(report["top_finalists"][0], report)
+    assert payload["drop_type"] == "showpiece"
+    assert payload["internal_audit_receipt"]["showpiece_fallback"] is False

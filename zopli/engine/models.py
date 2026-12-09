@@ -99,6 +99,10 @@ class ScoredDeal:
     final_z_score: float
     expected_epv_usd: float
     component_scores: dict[str, float] = field(default_factory=dict)
+    # Price strategy: soft points off outside the everyday sweet spot, and
+    # whether the price fits today's slot (everyday or showpiece) at all.
+    price_fit_penalty: float = 0.0
+    fits_slot: bool = True
 
     def to_summary_dict(self) -> dict[str, Any]:
         return {
@@ -126,6 +130,8 @@ class ScoredDeal:
             "rejection_reasons": self.gate.rejection_reasons,
             "base_z_score": round(self.base_z_score, 2),
             "variety_penalty": round(self.variety_penalty, 2),
+            "price_fit_penalty": round(self.price_fit_penalty, 2),
+            "fits_slot": self.fits_slot,
             "final_z_score": round(self.final_z_score, 2),
             "expected_epv_usd": round(self.expected_epv_usd, 4),
             "component_scores": {k: round(v, 2) for k, v in self.component_scores.items()},

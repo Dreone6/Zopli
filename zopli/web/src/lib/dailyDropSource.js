@@ -109,6 +109,7 @@ export function mapDropRow(row) {
     ratingSource: row.rating_source || null,
     ratingSourceUrl: row.rating_source_url || null,
     ownerSummary: row.owner_summary || null,
+    dropType: row.drop_type === "showpiece" ? "showpiece" : "everyday",
     editorialPros: editorial.pros,
     editorialCons: editorial.cons,
     vendorDescription: description,

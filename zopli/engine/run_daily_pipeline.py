@@ -2,21 +2,27 @@
 
 Usage:
   python3 run_daily_pipeline.py --demo
-  python3 run_daily_pipeline.py --live --last-category "EDC & Multi-Tools"
+  python3 run_daily_pipeline.py --live --last-category "Watches & Jewelry"
+  python3 run_daily_pipeline.py --live --drop-date 2026-12-11   # a Friday: Showpiece
+
+The drop date defaults to tomorrow (New York time). Its weekday decides the
+slot: the showpiece weekday in config.yaml gets a $1,000+ grail, every other
+day an everyday pick that favors the $150-$1,000 sweet spot.
 """
 
 from __future__ import annotations
 
 import argparse
 import json
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from connectors.avantlink import AvantLinkConnector
 from connectors.impact import ImpactConnector
 from connectors.shopify_public import scan_shopify_store
 from models import CandidateDeal
-from scorer import apply_merchant_profile, load_config, rank_daily_shortlist
+from scorer import DROP_TYPES, apply_merchant_profile, drop_type_for, load_config, rank_daily_shortlist
 
 
 def build_demo_candidates() -> list[CandidateDeal]:
@@ -257,6 +263,13 @@ def main() -> None:
     parser.add_argument("--demo", action="store_true", help="Run against curated verification batch")
     parser.add_argument("--live", action="store_true", help="Poll configured AvantLink, Impact & Shopify feeds")
     parser.add_argument("--last-category", default="", help="Yesterday's drop category for -8 soft variety penalty")
+    parser.add_argument("--drop-date", help="Date this shortlist is for (YYYY-MM-DD). Default: tomorrow, New York time.")
+    parser.add_argument(
+        "--drop-type",
+        choices=["auto", *DROP_TYPES],
+        default="auto",
+        help="auto: showpiece on the configured weekday, everyday otherwise",
+    )
     parser.add_argument(
         "--out",
         default=str(Path(__file__).parent / "daily_shortlist_output.json"),
@@ -270,20 +283,33 @@ def main() -> None:
     else:
         candidates = build_demo_candidates()
 
+    drop_date = (
+        date.fromisoformat(args.drop_date)
+        if args.drop_date
+        else datetime.now(ZoneInfo("America/New_York")).date() + timedelta(days=1)
+    )
+    drop_type = drop_type_for(drop_date, cfg) if args.drop_type == "auto" else args.drop_type
+
     recent = [args.last_category] if args.last_category else []
-    report = rank_daily_shortlist(candidates, cfg=cfg, recent_categories=recent, top_n=3)
+    report = rank_daily_shortlist(candidates, cfg=cfg, recent_categories=recent, top_n=3, drop_type=drop_type)
+    report["drop_date"] = drop_date.isoformat()
     report["generated_at_utc"] = datetime.now(timezone.utc).isoformat()
     report["mode"] = "live" if args.live else "demo"
 
     out_path = Path(args.out)
     out_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
 
-    print(f"[ZOPLI Pipeline] Mode={report['mode']} | Scanned={report['rejection_receipt']['scanned_total']} | Passed={report['all_passed_count']}")
+    slot = report["drop_type"] + (" (no showpiece qualified, fell back)" if report["showpiece_fallback"] else "")
+    print(
+        f"[ZOPLI Pipeline] Mode={report['mode']} | Drop={report['drop_date']} {slot} | "
+        f"Scanned={report['rejection_receipt']['scanned_total']} | Passed={report['all_passed_count']} | "
+        f"Held for other slot={report['rejection_receipt']['held_for_other_slot']}"
+    )
     for idx, finalist in enumerate(report["top_finalists"], start=1):
         print(
             f"  #{idx} [{finalist['final_z_score']:.1f}] {finalist['title']} "
             f"(${finalist['landed_price']:.2f} vs ${finalist['typical_90d_price']:.2f}, "
-            f"-{finalist['discount_vs_90d_pct']:.1f}%, {finalist['rating']}★/{finalist['review_count']} revs)"
+            f"-{finalist['discount_vs_90d_pct']:.1f}%, {finalist['rating'] or '-'}★/{finalist['review_count'] or 0} revs)"
         )
     print(f"Saved shortlist to {out_path}")
 

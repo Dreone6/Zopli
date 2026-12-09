@@ -10,11 +10,16 @@ Stage 1: Non-negotiable Binary Quality Gate. Quality comes from one of:
 
 Stage 2: 100-Point Composite Z_score balancing subscriber value & bottom-line EPV,
          with a -8 pt soft consecutive-category penalty (never hard-blocking a >=90 gem).
+
+Price strategy: everyday drops favor the $150-$1,000 sweet spot (soft penalty
+outside it, hard cap at $2,000). One weekday is the Showpiece, which only
+features $1,000+ grails and falls back to an everyday pick if none qualify.
 """
 
 from __future__ import annotations
 
 import math
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -42,6 +47,32 @@ BASIS_QUALITY_SCORE = {
     "certified_refurbished": 70.0,
     "independent_retailer": 66.0,
 }
+
+
+DROP_TYPES = ("everyday", "showpiece")
+WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
+
+
+def drop_type_for(day: date, cfg: dict[str, Any]) -> str:
+    """The configured showpiece weekday gets a showpiece drop; every other day is everyday."""
+    weekday = str(cfg.get("price_strategy", {}).get("showpiece", {}).get("weekday", "")).strip().lower()
+    return "showpiece" if weekday in WEEKDAYS and WEEKDAYS[day.weekday()] == weekday else "everyday"
+
+
+def price_slot_fit(candidate: CandidateDeal, cfg: dict[str, Any], drop_type: str) -> tuple[bool, float]:
+    """Return (price fits today's slot, soft penalty). Without a price_strategy, everything fits."""
+    if drop_type not in DROP_TYPES:
+        raise ValueError(f"Unknown drop type '{drop_type}'")
+    band = cfg.get("price_strategy", {}).get(drop_type)
+    if not band:
+        return True, 0.0
+    price = candidate.landed_price
+    fits = float(band.get("min_usd", 0.0)) <= price <= float(band.get("max_usd", math.inf))
+    penalty = 0.0
+    if drop_type == "everyday" and "sweet_spot_min_usd" in band and "sweet_spot_max_usd" in band:
+        if not (float(band["sweet_spot_min_usd"]) <= price <= float(band["sweet_spot_max_usd"])):
+            penalty = float(band.get("off_sweet_spot_penalty", 0.0))
+    return fits, penalty
 
 
 def merchant_profile(merchant_name: str, cfg: dict[str, Any]) -> dict[str, Any] | None:
@@ -145,10 +176,12 @@ def score_candidate(
     candidate: CandidateDeal,
     cfg: dict[str, Any],
     recent_categories: list[str] | None = None,
+    drop_type: str = "everyday",
 ) -> ScoredDeal:
-    """Evaluate Stage 1 Gate and Stage 2 100-point Z_score with soft category diversity penalty."""
+    """Evaluate Stage 1 Gate and Stage 2 100-point Z_score with soft variety and price-fit penalties."""
     gate = evaluate_stage1_gate(candidate, cfg)
     epv_usd = compute_epv(candidate, cfg)
+    fits_slot, price_fit_penalty = price_slot_fit(candidate, cfg, drop_type)
 
     if not gate.passed:
         return ScoredDeal(
@@ -159,6 +192,8 @@ def score_candidate(
             final_z_score=0.0,
             expected_epv_usd=epv_usd,
             component_scores={},
+            price_fit_penalty=price_fit_penalty,
+            fits_slot=fits_slot,
         )
 
     weights = cfg["scoring_weights"]
@@ -214,7 +249,7 @@ def score_candidate(
     if history[:7].count(candidate.category) >= 2:
         variety_penalty += float(cfg["variety_guardrails"]["twice_in_7_days_penalty"])
 
-    final_z = max(0.0, base_z - variety_penalty)
+    final_z = max(0.0, base_z - variety_penalty - price_fit_penalty)
 
     return ScoredDeal(
         candidate=candidate,
@@ -224,6 +259,8 @@ def score_candidate(
         final_z_score=final_z,
         expected_epv_usd=epv_usd,
         component_scores=components,
+        price_fit_penalty=price_fit_penalty,
+        fits_slot=fits_slot,
     )
 
 
@@ -232,15 +269,31 @@ def rank_daily_shortlist(
     cfg: dict[str, Any] | None = None,
     recent_categories: list[str] | None = None,
     top_n: int = 3,
+    drop_type: str = "everyday",
 ) -> dict[str, Any]:
-    """Score all candidates, build the Transparency Rejection Receipt, and return Top N finalists."""
+    """Score all candidates, build the Transparency Rejection Receipt, and return Top N finalists.
+
+    Gate-passing items whose price does not fit today's slot are held, not
+    rejected: a $4,000 watch waits for the Showpiece. If a showpiece day has
+    no eligible item, the day falls back to an everyday ranking.
+    """
     config = cfg or load_config()
-    scored = [score_candidate(c, config, recent_categories=recent_categories) for c in candidates]
+    scored = [
+        score_candidate(c, config, recent_categories=recent_categories, drop_type=drop_type) for c in candidates
+    ]
 
     passed = [s for s in scored if s.gate.passed]
     rejected = [s for s in scored if not s.gate.passed]
+    eligible = [s for s in passed if s.fits_slot]
 
-    passed.sort(key=lambda s: s.final_z_score, reverse=True)
+    if drop_type == "showpiece" and not eligible:
+        fallback = rank_daily_shortlist(
+            candidates, cfg=config, recent_categories=recent_categories, top_n=top_n, drop_type="everyday"
+        )
+        fallback["showpiece_fallback"] = True
+        return fallback
+
+    eligible.sort(key=lambda s: s.final_z_score, reverse=True)
 
     # Aggregate rejection receipt counts for the public BS-Detector transparency strip
     receipt_counts = {
@@ -249,6 +302,7 @@ def rank_daily_shortlist(
         "rejected_quality_or_reviews": 0,
         "rejected_restricted_or_stock": 0,
         "passed_hard_gate": len(passed),
+        "held_for_other_slot": len(passed) - len(eligible),
     }
 
     for item in rejected:
@@ -261,8 +315,11 @@ def rank_daily_shortlist(
             receipt_counts["rejected_restricted_or_stock"] += 1
 
     return {
+        "drop_type": drop_type,
+        "showpiece_fallback": False,
         "rejection_receipt": receipt_counts,
-        "top_finalists": [s.to_summary_dict() for s in passed[:top_n]],
+        "top_finalists": [s.to_summary_dict() for s in eligible[:top_n]],
         "all_passed_count": len(passed),
+        "eligible_today_count": len(eligible),
         "rejected_sample": [s.to_summary_dict() for s in rejected[:10]],
     }

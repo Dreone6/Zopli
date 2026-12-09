@@ -21,6 +21,8 @@
 --    a link to its reviews, and owner_summary holds Zopli's own summary of
 --    what reviewers say. Review text is never copied. Amazon ratings are
 --    refused here because Amazon only allows them through its Creators API.
+-- 5. Each drop is an everyday pick or the weekly Showpiece (drop_type). The
+--    engine decides which prices fit each; the site and email label it.
 -- ============================================================================
 
 -- ----------------------------------------------------------------------------
@@ -49,6 +51,11 @@ alter table public.daily_drops add column if not exists price_basis text not nul
 alter table public.daily_drops add column if not exists rating_source text;
 alter table public.daily_drops add column if not exists rating_source_url text;
 alter table public.daily_drops add column if not exists owner_summary text;
+
+alter table public.daily_drops add column if not exists drop_type text not null default 'everyday';
+alter table public.daily_drops drop constraint if exists daily_drops_drop_type_check;
+alter table public.daily_drops add constraint daily_drops_drop_type_check
+  check (drop_type in ('everyday', 'showpiece'));
 
 alter table public.daily_drops drop constraint if exists daily_drops_rating_source_check;
 alter table public.daily_drops add constraint daily_drops_rating_source_check check (
@@ -122,7 +129,7 @@ declare
     'item_condition', 'new', 'quality_basis', 'reviews', 'quality_note', null,
     'price_basis', 'typical_90d', 'image_url', '', 'vendor_description', '',
     'editorial_markdown', '', 'rating_source', null, 'rating_source_url', null,
-    'owner_summary', null
+    'owner_summary', null, 'drop_type', 'everyday'
   );
 begin
   select * into c from public.drop_candidates where id = p_id for update;
@@ -248,6 +255,7 @@ begin
     'vendor_description', coalesce(trim(p_payload ->> 'vendor_description'), ''),
     'editorial_markdown', coalesce(trim(p_payload ->> 'editorial_markdown'), ''),
     'z_score', 0,
+    'drop_type', coalesce(nullif(p_payload ->> 'drop_type', ''), 'everyday'),
     'internal_audit_receipt', jsonb_build_object('source', 'founder_manual', 'entered_at_utc', now())
   ));
 
@@ -279,6 +287,7 @@ begin
         when 'daily_drops_price_gate_check' then 'Pre-owned and refurbished items must be at least 30% below the retail price when new, and new items compare against the typical 90-day price.'
         when 'daily_drops_quality_gate_check' then 'The quality basis does not fit: reviews need 4.0+ stars and 100+ reviews; resale needs Pre-owned, refurbished needs Refurbished, authorized and independent need New; independent sellers need a note of at least 20 characters.'
         when 'daily_drops_rating_check' then 'Ratings below 4.0 are not featured.'
+        when 'daily_drops_drop_type_check' then 'Drop type must be Everyday or Showpiece.'
         when 'daily_drops_rating_source_check' then 'A rating needs the store it came from and an https link to its reviews. Amazon ratings can only be shown through Amazon''s Creators API, so leave them off.'
         else 'This product does not pass the drop checks (' || coalesce(v_constraint, 'unknown') || ').'
       end;

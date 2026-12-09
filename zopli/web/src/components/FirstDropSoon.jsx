@@ -14,7 +14,9 @@ export default function FirstDropSoon({ loading, subscribedEmail, onSubscribed, 
           <p className="z-page-sub" style={{ maxWidth: 620, margin: "12px auto 0" }}>
             One item a day, picked like a find at a luxury bazaar. Zopli features a single designer piece,
             one-of-a-kind vintage find or premium gadget at a price we check against its real history: bags, watches, jewelry, fashion and top-tier tech from retailers that
-            stand behind what they sell. You buy directly from the retailer; no Zopli account is needed.
+            stand behind what they sell. Most days land between $150 and $1,000. Every Friday is the Showpiece:
+            one grail-level piece, like a Rolex or a Hermès bag, at a real discount. You buy directly from the
+            retailer; no Zopli account is needed.
           </p>
         )}
       </section>

@@ -43,3 +43,14 @@ Signups are confirmed through a Supabase Auth email link. Only confirmed address
 ## Adding a drop by hand
 
 Sign in at zopli.io/admin, open **Add a product by hand**, and fill in the form. The database checks it against the same rules as engine picks, computes the discount itself, and adds it to the queue for the date you choose. Approve it from the same page.
+
+## Price strategy and the weekly Showpiece
+
+Set in `engine/config.yaml` under `price_strategy`:
+
+- Everyday drops favor the $150 to $1,000 sweet spot. A pick outside it loses 10 points but can still win if it is clearly the best deal. Anything over $2,000 is held for the Showpiece.
+- Friday is the Showpiece: only items of $1,000 or more (up to $25,000) qualify. If none pass the quality and price checks, the day falls back to an everyday pick.
+- The pipeline builds tomorrow's shortlist by default (`--drop-date` to change it) and works out the slot from the weekday. `stage_candidates.py` stages it for that same date.
+- The admin form picks the drop type from the date and warns when a price falls outside the slot. The site and the daily email label Showpiece drops.
+
+To move the Showpiece to another day, change `weekday` in the config and the matching `PRICE_STRATEGY` values in `web/src/components/ManualDropForm.jsx`, plus the Friday line on the homepage.

@@ -139,7 +139,9 @@ export default function TodayPage({
                   onMouseLeave={photoTilt.onMouseLeave}
                 >
                   <div className="z-photo-badges">
-                    <span className="z-pill-cat">{drop.category}</span>
+                    <span className={drop.dropType === "showpiece" ? "z-pill-cat z-pill-showpiece" : "z-pill-cat"}>
+                      {drop.dropType === "showpiece" ? `Showpiece · ${drop.category}` : drop.category}
+                    </span>
                     <span className="z-pill-save">
                       {priceIsFresh ? `${Math.round(drop.discountVs90dPct)}% BELOW RETAILER LIST` : "CHECK CURRENT PRICE"}
                     </span>
@@ -178,6 +180,12 @@ export default function TodayPage({
               <div className="z-hero-detail-col">
                 <div className="z-drop-meta">
                   <span>DROP #{String(drop.dropNumber).padStart(3, "0")}</span>
+                  {drop.dropType === "showpiece" && (
+                    <>
+                      <span className="z-meta-sep" aria-hidden="true" />
+                      <span className="z-meta-showpiece">The Weekly Showpiece</span>
+                    </>
+                  )}
                   <span className="z-meta-sep" aria-hidden="true" />
                   <span>{drop.dateLabel}</span>
                   <span className="z-meta-sep" aria-hidden="true" />

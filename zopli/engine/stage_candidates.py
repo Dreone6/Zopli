@@ -1,7 +1,8 @@
 """Stage the engine's top 3 finalists for founder approval, or auto-publish.
 
 Usage:
-  python stage_candidates.py                  # stage shortlist for tomorrow (America/New_York)
+  python stage_candidates.py                  # stage for the shortlist's drop date
+                                              # (tomorrow, America/New_York, if the shortlist has none)
   python stage_candidates.py --date 2026-12-10
   python stage_candidates.py --auto-publish   # publish today's pick automatically
                                               # (works only after the 500-subscriber milestone)
@@ -69,6 +70,7 @@ def finalist_to_payload(f: dict, report: dict) -> dict:
         "merchant_sale_note": f.get("merchant_sale_note")
         or f"Price checked {datetime.now(ET):%B %-d, %Y}. Confirm current price at checkout.",
         "z_score": f["final_z_score"],
+        "drop_type": report.get("drop_type") or "everyday",
         "vendor_description": f.get("vendor_description") or "",
         "editorial_markdown": f.get("editorial_markdown") or "",
         "vendor_specs": f.get("vendor_specs") or [],
@@ -77,6 +79,8 @@ def finalist_to_payload(f: dict, report: dict) -> dict:
         "internal_audit_receipt": {
             "rejection_receipt": report.get("rejection_receipt", {}),
             "component_scores": f.get("component_scores", {}),
+            "price_fit_penalty": f.get("price_fit_penalty"),
+            "showpiece_fallback": report.get("showpiece_fallback", False),
             "expected_epv_usd": f.get("expected_epv_usd"),
             "commission_rate": f.get("commission_rate"),
             "engine_mode": report.get("mode"),
@@ -122,7 +126,7 @@ def stage(report: dict, target: date) -> None:
         f"/rest/v1/drop_candidates?target_date=eq.{target.isoformat()}&status=eq.pending",
     )
     rest("POST", "/rest/v1/drop_candidates", rows, prefer="return=minimal,resolution=ignore-duplicates")
-    print(f"Staged {len(rows)} candidates for {target}:")
+    print(f"Staged {len(rows)} candidates for {target} ({rows[0]['payload']['drop_type']} drop):")
     for r in rows:
         print(f"  #{r['slot']} [{r['final_z_score']:.1f}] {r['payload']['title']}")
 
@@ -145,7 +149,16 @@ def main() -> None:
     report = json.loads(Path(args.shortlist).read_text(encoding="utf-8"))
     if report.get("mode") != "live" and not args.allow_demo:
         sys.exit("Shortlist was produced in demo mode. Re-run the pipeline with --live, or pass --allow-demo.")
-    target = date.fromisoformat(args.date) if args.date else today + timedelta(days=1)
+    planned = report.get("drop_date")
+    if args.date:
+        target = date.fromisoformat(args.date)
+        if planned and planned != target.isoformat():
+            print(
+                f"Warning: this shortlist was built for {planned} ({report.get('drop_type', 'everyday')}). "
+                f"Staging it for {target} anyway."
+            )
+    else:
+        target = date.fromisoformat(planned) if planned else today + timedelta(days=1)
     stage(report, target)
 
 
