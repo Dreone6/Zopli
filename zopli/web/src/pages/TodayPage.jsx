@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import UnwrapWrapper from "../components/UnwrapWrapper";
 import EmailCapture from "../components/EmailCapture";
 import PlusWaitlist from "../components/PlusWaitlist";
@@ -58,6 +58,20 @@ export default function TodayPage({
   const [waitlistEmail, setWaitlistEmail] = useState("");
 
   const photoTilt = useParallaxTilt(2.4);
+  const galleryImages = Array.isArray(drop?.images) ? drop.images : [];
+  const galleryTrackRef = useRef(null);
+  const [galleryIndex, setGalleryIndex] = useState(0);
+  function onGalleryScroll(e) {
+    const el = e.currentTarget;
+    if (!el.clientWidth) return;
+    setGalleryIndex(Math.max(0, Math.min(galleryImages.length - 1, Math.round(el.scrollLeft / el.clientWidth))));
+  }
+  function goToPhoto(i) {
+    const el = galleryTrackRef.current;
+    if (!el) return;
+    const next = Math.max(0, Math.min(galleryImages.length - 1, i));
+    el.scrollTo({ left: next * el.clientWidth, behavior: "smooth" });
+  }
   const priceReveal = useReveal(0.08);
   const emailReveal = useReveal(0.08);
 
@@ -85,7 +99,7 @@ export default function TodayPage({
   });
 
   function scrollToPriceProof() {
-    priceReveal.ref.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    priceReveal.node?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
   async function handleShare() {
@@ -148,16 +162,74 @@ export default function TodayPage({
                       {priceIsFresh ? `${Math.round(drop.discountVs90dPct)}% BELOW RETAILER LIST` : "CHECK CURRENT PRICE"}
                     </span>
                   </div>
-                  <img
-                    src={drop.image}
-                    alt={drop.imageAlt}
-                    className="z-photo-img"
-                    onError={(e) => {
-                      if (!e.currentTarget.src.endsWith("/images/placeholder-drop.svg")) {
-                        e.currentTarget.src = "/images/placeholder-drop.svg";
-                      }
-                    }}
-                  />
+                  {galleryImages.length > 1 ? (
+                    <>
+                      <div
+                        className="z-gallery-track"
+                        ref={galleryTrackRef}
+                        onScroll={onGalleryScroll}
+                        role="region"
+                        aria-roledescription="carousel"
+                        aria-label={`${drop.imageAlt} photos`}
+                        tabIndex={0}
+                      >
+                        {galleryImages.map((src, i) => (
+                          <div
+                            className="z-gallery-slide"
+                            key={src}
+                            role="group"
+                            aria-roledescription="slide"
+                            aria-label={`Photo ${i + 1} of ${galleryImages.length}`}
+                          >
+                            <img
+                              src={src}
+                              alt={i === 0 ? drop.imageAlt : `${drop.imageAlt}, photo ${i + 1}`}
+                              className="z-photo-img"
+                              loading={i === 0 ? "eager" : "lazy"}
+                              draggable={false}
+                              onError={(e) => {
+                                e.currentTarget.closest(".z-gallery-slide")?.classList.add("is-broken");
+                              }}
+                            />
+                          </div>
+                        ))}
+                      </div>
+                      <button
+                        type="button"
+                        className="z-gallery-nav z-gallery-prev"
+                        onClick={() => goToPhoto(galleryIndex - 1)}
+                        disabled={galleryIndex === 0}
+                        aria-label="Previous photo"
+                      >
+                        ‹
+                      </button>
+                      <button
+                        type="button"
+                        className="z-gallery-nav z-gallery-next"
+                        onClick={() => goToPhoto(galleryIndex + 1)}
+                        disabled={galleryIndex >= galleryImages.length - 1}
+                        aria-label="Next photo"
+                      >
+                        ›
+                      </button>
+                      <div className="z-gallery-dots" aria-hidden="true">
+                        {galleryImages.map((src, i) => (
+                          <span key={src} className={i === galleryIndex ? "is-active" : ""} />
+                        ))}
+                      </div>
+                    </>
+                  ) : (
+                    <img
+                      src={drop.image}
+                      alt={drop.imageAlt}
+                      className="z-photo-img"
+                      onError={(e) => {
+                        if (!e.currentTarget.src.endsWith("/images/placeholder-drop.svg")) {
+                          e.currentTarget.src = "/images/placeholder-drop.svg";
+                        }
+                      }}
+                    />
+                  )}
                   <span className="z-image-note">Illustrative image. Exact product photos at retailer.</span>
                 </div>
 

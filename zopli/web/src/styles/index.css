@@ -583,6 +583,90 @@ a {
   transform: scale(1.03);
 }
 
+/* Swipeable product photo gallery (shown when a drop has more than one photo) */
+.z-gallery-track {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  scroll-behavior: smooth;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.z-gallery-track::-webkit-scrollbar {
+  display: none;
+}
+.z-gallery-track:focus-visible {
+  outline: 2px solid var(--z-orange, #ff6b00);
+  outline-offset: -4px;
+}
+.z-gallery-slide {
+  flex: 0 0 100%;
+  height: 100%;
+  scroll-snap-align: center;
+  overflow: hidden;
+}
+.z-gallery-slide.is-broken {
+  display: none;
+}
+.z-gallery-nav {
+  position: absolute;
+  top: 50%;
+  z-index: 3;
+  width: 38px;
+  height: 38px;
+  margin-top: -19px;
+  border: 1px solid var(--z-border);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--z-ink, #111);
+  font-size: 24px;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: var(--shadow-soft);
+  transition: opacity 200ms ease;
+}
+.z-gallery-prev {
+  left: 12px;
+}
+.z-gallery-next {
+  right: 12px;
+}
+.z-gallery-nav:disabled {
+  opacity: 0;
+  pointer-events: none;
+}
+.z-gallery-dots {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  z-index: 3;
+  display: flex;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.9);
+  pointer-events: none;
+}
+.z-gallery-dots span {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(17, 17, 17, 0.25);
+  transition: width 200ms ease, background 200ms ease;
+}
+.z-gallery-dots span.is-active {
+  width: 16px;
+  background: var(--z-orange, #ff6b00);
+}
+@media (hover: none) {
+  .z-gallery-nav {
+    display: none;
+  }
+}
+
 .z-photo-badges {
   position: absolute;
   top: 16px;

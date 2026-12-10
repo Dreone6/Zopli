@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 function shouldSkipAnimation() {
   if (typeof window === "undefined") return true;
@@ -10,13 +10,14 @@ function shouldSkipAnimation() {
  * Smooth scroll-reveal observer for crisp Partake / Pure Cycles-style section entrances.
  */
 export function useReveal(threshold = 0.08) {
-  const ref = useRef(null);
+  // Callback ref: the observed element often mounts later (for example after the
+  // drop is unwrapped), so the observer must attach whenever the node appears.
+  const [node, setNode] = useState(null);
+  const ref = useCallback((el) => setNode(el), []);
   const [visible, setVisible] = useState(shouldSkipAnimation);
 
   useEffect(() => {
-    if (visible) return undefined;
-    const el = ref.current;
-    if (!el) return undefined;
+    if (visible || !node) return undefined;
 
     const observer = new IntersectionObserver(
       (entries) => {
@@ -30,11 +31,11 @@ export function useReveal(threshold = 0.08) {
       { threshold, rootMargin: "0px 0px -32px 0px" }
     );
 
-    observer.observe(el);
+    observer.observe(node);
     return () => observer.disconnect();
-  }, [threshold, visible]);
+  }, [node, threshold, visible]);
 
-  return { ref, visible };
+  return { ref, node, visible };
 }
 
 /**

@@ -42,6 +42,16 @@ function withAmazonTag(rawUrl) {
   }
 }
 
+/** Main photo first, then any extra product photos; https links only, no repeats, at most 8. */
+function buildImageList(mainUrl, extra) {
+  const out = [];
+  for (const raw of [mainUrl, ...asList(extra)]) {
+    const url = typeof raw === "string" ? raw.trim() : "";
+    if (/^https:\/\//i.test(url) && !out.includes(url)) out.push(url);
+  }
+  return out.slice(0, 8);
+}
+
 function formatDateLabel(isoDate) {
   const d = new Date(`${isoDate}T12:00:00Z`);
   return d.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
@@ -70,6 +80,7 @@ export function mapDropRow(row) {
     title: row.title,
     subhead: description[0] || "",
     image: row.image_url || "/images/placeholder-drop.svg",
+    images: buildImageList(row.image_url, row.gallery_images),
     imageAlt: row.title,
     rating: toNumber(row.rating),
     reviewCount: row.review_count ?? 0,

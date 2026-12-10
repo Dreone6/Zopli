@@ -135,6 +135,7 @@ const EMPTY = {
   affiliate_url: "",
   affiliate_network: "impact",
   image_url: "",
+  gallery_images: "",
   current_price: "",
   typical_90d_price: "",
   price_basis: "typical_90d",
@@ -205,6 +206,11 @@ export default function ManualDropForm({ onStaged }) {
       affiliate_url: form.affiliate_url.trim(),
       affiliate_network: form.affiliate_network,
       image_url: form.image_url.trim(),
+      gallery_images: form.gallery_images
+        .split(/\s+/)
+        .map((l) => l.trim())
+        .filter((l) => /^https:\/\//i.test(l))
+        .slice(0, 7),
       current_price: form.current_price,
       typical_90d_price: form.typical_90d_price,
       price_basis: form.price_basis,
@@ -277,6 +283,9 @@ export default function ManualDropForm({ onStaged }) {
           </Field>
           <Field label="Image link" hint="Use the retailer's product image URL.">
             <input type="url" value={form.image_url} onChange={set("image_url")} className="z-input" style={input} />
+          </Field>
+          <Field label="More photo links (optional)" hint="One per line, up to 7. Shoppers swipe through them.">
+            <textarea value={form.gallery_images} onChange={set("gallery_images")} className="z-input" style={{ ...input, minHeight: 70 }} />
           </Field>
           <Field label="Quality basis">
             <select value={form.quality_basis} onChange={set("quality_basis")} className="z-input" style={input}>
