@@ -115,6 +115,8 @@ export default function DailyApprovalPanel({ membershipGate }) {
     setNotice(error ? error.message : `Sign-in link sent to ${clean}. Open it in this same browser, then set a password.`);
   }
 
+  const [showPasswordForm, setShowPasswordForm] = useState(false);
+
   async function handleSetPassword(e) {
     e.preventDefault();
     if (newPassword.length < 10) {
@@ -127,6 +129,7 @@ export default function DailyApprovalPanel({ membershipGate }) {
     if (error) setNotice(`Password not saved: ${error.message}`);
     else {
       setNewPassword("");
+      setShowPasswordForm(false);
       setNotice("Password saved. From now on, sign in with your email and this password.");
     }
   }
@@ -358,14 +361,21 @@ export default function DailyApprovalPanel({ membershipGate }) {
           {isAdmin && gateLine && <p style={{ margin: "4px 0 0", fontSize: 13.5, color: "var(--z-ink-muted)" }}>{gateLine}</p>}
         </div>
         {session && (
-          <button type="button" className="z-btn-ghost" style={{ padding: "6px 12px", fontSize: 13 }} onClick={() => supabase.auth.signOut()}>
-            Sign out
-          </button>
+          <div style={{ display: "flex", gap: 8 }}>
+            {isAdmin && session?.user?.user_metadata?.password_set && (
+              <button type="button" className="z-btn-ghost" style={{ padding: "6px 12px", fontSize: 13 }} onClick={() => setShowPasswordForm((v) => !v)}>
+                Change password
+              </button>
+            )}
+            <button type="button" className="z-btn-ghost" style={{ padding: "6px 12px", fontSize: 13 }} onClick={() => supabase.auth.signOut()}>
+              Sign out
+            </button>
+          </div>
         )}
       </div>
-      {isAdmin && !session?.user?.user_metadata?.password_set && (
+      {isAdmin && (!session?.user?.user_metadata?.password_set || showPasswordForm) && (
         <form onSubmit={handleSetPassword} className="z-section" style={{ marginTop: 0, marginBottom: 20, display: "grid", gap: 10, maxWidth: 520 }}>
-          <strong>Set a password so you never need the email link again</strong>
+          <strong>{session?.user?.user_metadata?.password_set ? "Choose a new password" : "Set a password so you never need the email link again"}</strong>
           <input type="email" name="username" autoComplete="username" value={session.user.email} readOnly hidden />
           <input
             type="password"
