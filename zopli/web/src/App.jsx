@@ -13,6 +13,7 @@ import { fetchMembershipGate, interpretMembershipGate } from "./lib/membershipGa
 import { fetchTodaysDrop } from "./lib/dailyDropSource";
 import DailyApprovalPanel from "./components/DailyApprovalPanel";
 import FirstDropSoon from "./components/FirstDropSoon";
+import { AboutPage, FaqPage, ContactPage } from "./pages/InfoPages";
 import {
   isUnwrappedToday,
   loadZopliState,
@@ -42,6 +43,7 @@ function normalizeRouteCandidate(raw) {
   if (/(^|\/)(admin|founder-preview)$/i.test(cleaned)) return "/admin";
   if (/(^|\/)portal$/i.test(cleaned)) return "/portal";
   if (/(^|\/)archive$/i.test(cleaned)) return "/archive";
+  if (/(^|\/)(about|faq|contact)$/i.test(cleaned)) return `/${cleaned.match(/(about|faq|contact)$/i)[1].toLowerCase()}`;
 
   const archiveMatch = cleaned.match(/\/archive\/([^/?#]+)$/i);
   if (archiveMatch) return `/archive/${decodeURIComponent(archiveMatch[1])}`;
@@ -211,6 +213,12 @@ export default function App() {
       document.title = "Member Portal | ZOPLI";
     } else if (path === "/admin") {
       document.title = "Founder Command Center | ZOPLI";
+    } else if (path === "/about") {
+      document.title = "About | Zopli";
+    } else if (path === "/faq") {
+      document.title = "Help and FAQ | Zopli";
+    } else if (path === "/contact") {
+      document.title = "Contact | Zopli";
     } else {
       document.title = "ZOPLI — One Day. One Deal. One Surprise.";
     }
@@ -327,6 +335,12 @@ export default function App() {
         onSaveQueue={handleSaveQueue}
       />
     );
+  } else if (path === "/about") {
+    view = <AboutPage navigate={navigate} />;
+  } else if (path === "/faq") {
+    view = <FaqPage navigate={navigate} />;
+  } else if (path === "/contact") {
+    view = <ContactPage />;
   } else if (!activeDrop) {
     view = (
       <FirstDropSoon

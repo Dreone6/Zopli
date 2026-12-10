@@ -49,7 +49,16 @@ export default function Footer({ navigate }) {
           </div>
 
           <div className="z-footer-col">
-            <span className="z-footer-heading">Help &amp; Operations</span>
+            <span className="z-footer-heading">Help</span>
+            <button type="button" className="z-footer-link" onClick={() => navigate("/about")}>
+              About Zopli
+            </button>
+            <button type="button" className="z-footer-link" onClick={() => navigate("/faq")}>
+              Help &amp; FAQ
+            </button>
+            <button type="button" className="z-footer-link" onClick={() => navigate("/contact")}>
+              Contact us
+            </button>
             <a className="z-footer-link" href="mailto:support@zopli.io">
               support@zopli.io
             </a>
@@ -74,7 +83,7 @@ export default function Footer({ navigate }) {
         </ul>
 
         <div className="z-footer-bottom">
-          <span>© {CURRENT_YEAR} ZOPLI · Zopli.io</span>
+          <span>© {CURRENT_YEAR} Zopli · Miami, FL · support@zopli.io</span>
           <div className="z-footer-legal">
             <button type="button" className="z-legal-link" onClick={() => setActiveDoc("privacy")}>
               Privacy
