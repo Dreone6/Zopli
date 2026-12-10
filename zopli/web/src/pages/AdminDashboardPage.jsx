@@ -23,7 +23,7 @@ export default function AdminDashboardPage({
   membershipGate,
   navigate,
 }) {
-  const gate = membershipGate || { unlocked: false, confirmed: null, unlockAt: 500, remaining: null };
+  const gate = membershipGate || { unlocked: false, confirmed: null, unlockAt: 1000, remaining: null };
   const confirmedLabel = gate.confirmed === null ? "—" : gate.confirmed.toLocaleString();
   const requiredPin = import.meta.env.VITE_ADMIN_PASSCODE || "";
   const [unlocked, setUnlocked] = useState(!requiredPin);
@@ -707,7 +707,7 @@ export default function AdminDashboardPage({
                 Tomorrow’s Toss-Up Gate ({confirmedLabel} / {gate.unlockAt.toLocaleString()} Subs)
               </h3>
               <p style={{ fontSize: 14, color: "var(--z-ink-secondary)", margin: "0 0 10px" }}>
-                Hidden from public visitors until 500 subscribers. Top 3 vetted finalists ready in Supabase{" "}
+                Hidden from public visitors until 1,000 subscribers. Top 3 vetted finalists ready in Supabase{" "}
                 <code className="z-code-chip">toss_up_ballots</code>.
               </p>
               <ul style={{ margin: 0, paddingLeft: 18, fontSize: 14, lineHeight: 1.7 }}>

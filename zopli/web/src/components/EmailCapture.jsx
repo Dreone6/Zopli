@@ -15,7 +15,7 @@ function cameBackConfirmed() {
 /**
  * Daily email signup. The address is saved, then Supabase Auth sends a
  * confirmation link. Only confirmed addresses get the daily email and count
- * toward the 500-subscriber milestone (see the guest checkout migration).
+ * toward the subscriber milestones (waitlist at 500, membership at 1,000) (see the guest checkout migration).
  */
 export default function EmailCapture({ subscribedEmail, onSubscribed, navigate }) {
   const [email, setEmail] = useState("");

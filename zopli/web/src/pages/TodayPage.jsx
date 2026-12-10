@@ -1,6 +1,7 @@
 import { useState } from "react";
 import UnwrapWrapper from "../components/UnwrapWrapper";
 import EmailCapture from "../components/EmailCapture";
+import PlusWaitlist from "../components/PlusWaitlist";
 import { buildCleanBuyUrl } from "../lib/storage";
 import { buildSpoilerFreeShareCard, shareOrCopyText } from "../lib/shareCard";
 import { useParallaxTilt, useReveal } from "../lib/useReveal";
@@ -45,6 +46,7 @@ export default function TodayPage({
   onBuyClick,
   onSubscribed,
   onJoinWaitlist,
+  membershipGate,
   navigate,
 }) {
   const [selectedBarIdx, setSelectedBarIdx] = useState(drop.priceHistory90d.length - 1);
@@ -603,6 +605,7 @@ export default function TodayPage({
             className={`z-reveal ${emailReveal.visible ? "is-visible" : ""}`}
           >
             <EmailCapture subscribedEmail={state.memberEmail} onSubscribed={onSubscribed} navigate={navigate} />
+            <PlusWaitlist membershipGate={membershipGate} defaultEmail={state.memberEmail} />
           </div>
 
           {/* Mobile Sticky Bottom Buy Bar */}

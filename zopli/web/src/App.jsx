@@ -350,6 +350,7 @@ export default function App() {
         onBuyClick={handleBuyClick}
         onSubscribed={(updated) => setState(updated)}
         onJoinWaitlist={() => {}}
+        membershipGate={membershipGate}
         navigate={navigate}
       />
     );

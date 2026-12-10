@@ -17,7 +17,7 @@ function money(value) {
 
 /**
  * Founder approval queue for the daily drop.
- * Before 500 confirmed subscribers, the engine stages its top 3 and the founder
+ * Before 1,000 confirmed subscribers, the engine stages its top 3 and the founder
  * approves one here. After the milestone the pick is automatic and this panel
  * becomes a read-only record.
  * All permission checks happen in the database (is_zopli_admin), never here.
@@ -154,6 +154,18 @@ export default function DailyApprovalPanel({ membershipGate }) {
   }
 
   const autoMode = membershipGate?.unlocked === true;
+
+  const [waitlistCount, setWaitlistCount] = useState(null);
+  useEffect(() => {
+    if (!supabase || !isAdmin) return;
+    supabase.rpc("plus_waitlist_count").then(({ data, error }) => setWaitlistCount(error ? null : data));
+  }, [isAdmin]);
+  const gateLine =
+    membershipGate && membershipGate.confirmed !== null
+      ? `${membershipGate.confirmed.toLocaleString()} confirmed subscribers · Plus waitlist opens at ${membershipGate.waitlistAt.toLocaleString()}` +
+        (waitlistCount !== null ? ` (${waitlistCount.toLocaleString()} joined)` : "") +
+        ` · membership and automatic picks at ${membershipGate.unlockAt.toLocaleString()}`
+      : null;
 
   let body;
   if (!supabase) {
@@ -343,6 +355,7 @@ export default function DailyApprovalPanel({ membershipGate }) {
         <div>
           <span className="z-eyebrow">Founder</span>
           <h1 className="z-section-title">{isAdmin ? "Dashboard" : "Founder sign-in"}</h1>
+          {isAdmin && gateLine && <p style={{ margin: "4px 0 0", fontSize: 13.5, color: "var(--z-ink-muted)" }}>{gateLine}</p>}
         </div>
         {session && (
           <button type="button" className="z-btn-ghost" style={{ padding: "6px 12px", fontSize: 13 }} onClick={() => supabase.auth.signOut()}>

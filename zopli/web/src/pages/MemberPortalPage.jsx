@@ -33,7 +33,7 @@ export default function MemberPortalPage({
   const [busyStripe, setBusyStripe] = useState(false);
 
   const plan = FOUNDER_PREVIEW_DATA.foundingLegacyPlan;
-  const gate = membershipGate || { unlocked: false, confirmed: null, unlockAt: 500, remaining: null, progressPct: 0 };
+  const gate = membershipGate || { unlocked: false, confirmed: null, unlockAt: 1000, remaining: null, progressPct: 0 };
   const isPaidMember = state.memberTier === "founding_legacy";
   const totalSavedUsd = state.shoppingActivity
     .filter((a) => a.status === "verified_purchase" || a.status === "manual_bought")
