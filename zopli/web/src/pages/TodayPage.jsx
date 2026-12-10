@@ -230,7 +230,11 @@ export default function TodayPage({
                       }}
                     />
                   )}
-                  <span className="z-image-note">Illustrative image. Exact product photos at retailer.</span>
+                  <span className="z-image-note">
+                    {galleryImages.length > 1
+                      ? `Photos: ${drop.merchantName || drop.brand}`
+                      : "Illustrative image. Exact product photos at retailer."}
+                  </span>
                 </div>
 
                 {/* Pet Finn-inspired clean 3-pillar promise strip (Custom ZOPLI Icons) */}
