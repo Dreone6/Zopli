@@ -1581,6 +1581,18 @@ a {
   box-shadow: 0 0 0 3px rgba(255, 107, 0, 0.14);
 }
 
+/* Multi-line boxes keep the pill border but not the pill shape: a 999px radius
+   turns a tall textarea into an oval and the first line of text sits outside it. */
+textarea.z-input {
+  flex: none;
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 140px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  line-height: 1.5;
+}
+
 .z-btn-orange {
   appearance: none;
   border: none;
