@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { supabase } from "../lib/supabase";
 import ManualDropForm from "./ManualDropForm";
 import AdminMetricsPanel from "./AdminMetricsPanel";
+import SavedPicksPanel from "./SavedPicksPanel";
 
 const BASIS_LABEL = {
   authorized_retailer: "Authorized retailer",
@@ -136,7 +137,7 @@ export default function DailyApprovalPanel({ membershipGate }) {
 
   async function handleApprove(candidate) {
     const title = candidate.payload?.title || "this candidate";
-    if (!window.confirm(`Publish "${title}" as the drop for ${candidate.target_date}? The other two will be declined.`)) {
+    if (!window.confirm(`Publish "${title}" as the drop for ${candidate.target_date}? The others for that day move to Saved picks.`)) {
       return;
     }
     setBusyId(candidate.id);
@@ -342,7 +343,8 @@ export default function DailyApprovalPanel({ membershipGate }) {
             );
           })
         )}
-        <details style={{ marginTop: 8 }}>
+        <SavedPicksPanel refreshKey={candidates} onRequeued={loadQueue} />
+        <details style={{ marginTop: 20 }}>
           <summary style={{ cursor: "pointer", fontWeight: 700 }}>Add a product by hand</summary>
           <div style={{ marginTop: 12 }}>
             <ManualDropForm onStaged={loadQueue} />
