@@ -571,3 +571,24 @@ body {
     transform: none;
   }
 }
+
+/* ---------- Pass 2 tweaks after the first render ---------- */
+.z-guest-note {
+  font-weight: 400;
+}
+.z-buy-panel .z-guest-note,
+.z-buy-panel .z-ftc-micro {
+  text-align: left;
+}
+.z-promise-item svg [stroke]:not([stroke="none"]) {
+  stroke: currentColor;
+}
+.z-promise-item svg [fill]:not([fill="none"]) {
+  fill: currentColor;
+}
+.z-box-list:has(ul:empty) {
+  display: none;
+}
+.z-parcel-subtitle {
+  max-width: 480px;
+}
