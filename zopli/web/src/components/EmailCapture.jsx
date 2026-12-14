@@ -67,7 +67,7 @@ export default function EmailCapture({ subscribedEmail, onSubscribed, navigate }
         <div className="z-email-copy">
           <span className="z-eyebrow-sky">Every morning, around 7 AM Eastern</span>
           <h2 id="email-capture-heading" className="z-email-title">
-            Get tomorrow’s luxury drop by email.
+            Get tomorrow’s drop by email
           </h2>
           <p className="z-email-sub">
             One designer piece or premium gadget at a checked price, once a day. Confirm your address from the email
@@ -112,12 +112,12 @@ export default function EmailCapture({ subscribedEmail, onSubscribed, navigate }
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="Enter your email address..."
+                placeholder="you@email.com"
                 className="z-input"
                 aria-label="Email address for daily ZOPLI drop"
               />
               <button type="submit" id="zopli-email-submit" className="z-btn-orange" disabled={submitting}>
-                <span>{submitting ? "Sending…" : "Email Me Each Drop"}</span>
+                <span>{submitting ? "Sending…" : "Email me each drop"}</span>
                 <ZopliArrowRightIcon size={16} />
               </button>
             </form>

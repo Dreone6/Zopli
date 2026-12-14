@@ -1,10 +1,8 @@
 import { useState } from "react";
-import { useParallaxTilt } from "../lib/useReveal";
-import { ZopliArrowRightIcon, ZopliBoxIcon, ZopliStarIcon, ZopliTagIcon } from "./ZopliIcons";
+import { ZopliArrowRightIcon } from "./ZopliIcons";
 
 export default function UnwrapWrapper({ drop, onUnwrap, onEnableInstantOpen }) {
   const [peeling, setPeeling] = useState(false);
-  const tilt = useParallaxTilt(3.2);
 
   function triggerUnwrap() {
     if (peeling) return;
@@ -16,11 +14,7 @@ export default function UnwrapWrapper({ drop, onUnwrap, onEnableInstantOpen }) {
     <section className="z-unwrap-stage" aria-label="Unwrap Today's Daily Drop">
       <div
         className={`z-parcel-card ${peeling ? "is-peeling" : ""}`}
-        style={tilt.style}
-        onMouseMove={tilt.onMouseMove}
-        onMouseLeave={tilt.onMouseLeave}
       >
-        <div className="z-parcel-ribbon" aria-hidden="true" />
         <button
           type="button"
           id="peel-corner-btn"
@@ -31,42 +25,17 @@ export default function UnwrapWrapper({ drop, onUnwrap, onEnableInstantOpen }) {
         />
 
         <div className="z-parcel-content">
-          <span className="z-parcel-kicker">
-            Drop #{String(drop.dropNumber).padStart(3, "0")} · {drop.dateLabel}
-          </span>
-          <img src="/images/zopli-wordmark.svg" alt="Zopli" className="z-parcel-logo" />
-          <h1 className="z-parcel-title">Today’s surprise deal is ready.</h1>
-          <p className="z-parcel-subtitle">
-            We curate the highest quality available at the best daily deals. Tap or peel the corner to reveal today’s
-            offer.
-          </p>
-
-          <div className="z-parcel-clues">
-            <div className="z-clue-cell">
-              <div className="z-clue-icon">
-                <ZopliTagIcon size={18} />
-              </div>
-              <span className="z-clue-value">-{Math.round(drop.discountVs90dPct)}%</span>
-              <span className="z-clue-label">Below retailer list</span>
-            </div>
-            <div className="z-clue-cell">
-              <div className="z-clue-icon">
-                <ZopliStarIcon size={17} />
-              </div>
-              <span className="z-clue-value">{drop.rating != null ? drop.rating.toFixed(1) : `$${Math.round((drop.typical90dPrice ?? drop.listMsrp ?? drop.currentPrice) - drop.currentPrice).toLocaleString()}`}</span>
-              <span className="z-clue-label">{drop.rating != null ? `${drop.reviewCount.toLocaleString()} Reviews` : "You save"}</span>
-            </div>
-            <div className="z-clue-cell">
-              <div className="z-clue-icon">
-                <ZopliBoxIcon size={18} />
-              </div>
-              <span className="z-clue-value">Brand</span>
-              <span className="z-clue-label">Retailer checkout</span>
-            </div>
-          </div>
-
+          <div className="z-parcel-copy">
+            <span className="z-parcel-kicker">
+              Drop {String(drop.dropNumber).padStart(3, "0")} · {drop.dateLabel}
+            </span>
+            <h1 className="z-parcel-title">Today’s deal is wrapped and ready</h1>
+            <p className="z-parcel-subtitle">
+              One luxury piece a day, at a price we checked at the retailer. Open it to see what it is and whether it’s
+              worth it.
+            </p>
           <button type="button" id="unwrap-primary-btn" className="z-unwrap-btn" onClick={triggerUnwrap}>
-            <span>Unwrap Today’s Deal</span>
+            <span>Unwrap today’s deal</span>
             <ZopliArrowRightIcon size={18} />
           </button>
 
@@ -75,6 +44,18 @@ export default function UnwrapWrapper({ drop, onUnwrap, onEnableInstantOpen }) {
             <button type="button" id="instant-open-toggle" className="z-link-btn" onClick={onEnableInstantOpen}>
               Always open instantly
             </button>
+          </div>
+          </div>
+
+          <div className="z-hangtag" aria-label="Today's price tag">
+            <span className="z-hangtag-hole" aria-hidden="true" />
+            <span className="z-hangtag-label">Below retail</span>
+            <span className="z-hangtag-big">{Math.round(drop.discountVs90dPct)}% off</span>
+            <span className="z-hangtag-save">
+              You save ${Math.round((drop.typical90dPrice ?? drop.listMsrp ?? drop.currentPrice) - drop.currentPrice).toLocaleString("en-US")}
+            </span>
+            <span className="z-hangtag-rule" aria-hidden="true" />
+            <span className="z-hangtag-meta">{drop.lastVerifiedLabel || "Price checked today"}</span>
           </div>
         </div>
       </div>

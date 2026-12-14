@@ -4,7 +4,7 @@ import EmailCapture from "../components/EmailCapture";
 import PlusWaitlist from "../components/PlusWaitlist";
 import { buildCleanBuyUrl } from "../lib/storage";
 import { buildSpoilerFreeShareCard, shareOrCopyText } from "../lib/shareCard";
-import { useParallaxTilt, useReveal } from "../lib/useReveal";
+import { useReveal } from "../lib/useReveal";
 import {
   ZopliArrowRightIcon,
   ZopliArrowUpRightIcon,
@@ -18,21 +18,13 @@ import {
   ZopliPlusMinusIcon,
   ZopliShareIcon,
   ZopliShieldIcon,
-  ZopliSparkIcon,
   ZopliStarIcon,
   ZopliTagIcon,
   ZopliThumbDownIcon,
   ZopliTrendDownIcon,
 } from "../components/ZopliIcons";
 
-const MARQUEE_ITEMS = [
-  "One Day",
-  "One Deal",
-  "One Surprise",
-  "Luxury for Less",
-  "Direct Retailer Links",
-  "Price Checked at Source",
-];
+const PROOF_ITEMS = ["Price checked at the retailer", "You buy from the retailer", "New items only"];
 
 export default function TodayPage({
   drop,
@@ -57,7 +49,6 @@ export default function TodayPage({
   const [showWaitlist, setShowWaitlist] = useState(false);
   const [waitlistEmail, setWaitlistEmail] = useState("");
 
-  const photoTilt = useParallaxTilt(2.4);
   const galleryImages = Array.isArray(drop?.images) ? drop.images : [];
   const galleryTrackRef = useRef(null);
   const [galleryIndex, setGalleryIndex] = useState(0);
@@ -150,16 +141,13 @@ export default function TodayPage({
               <div className="z-hero-media-col">
                 <div
                   className="z-photo-gallery"
-                  style={photoTilt.style}
-                  onMouseMove={photoTilt.onMouseMove}
-                  onMouseLeave={photoTilt.onMouseLeave}
                 >
                   <div className="z-photo-badges">
                     <span className={drop.dropType === "showpiece" ? "z-pill-cat z-pill-showpiece" : "z-pill-cat"}>
                       {drop.dropType === "showpiece" ? `Showpiece · ${drop.category}` : drop.category}
                     </span>
                     <span className="z-pill-save">
-                      {priceIsFresh ? `${Math.round(drop.discountVs90dPct)}% BELOW RETAILER LIST` : "CHECK CURRENT PRICE"}
+                      {priceIsFresh ? `${Math.round(drop.discountVs90dPct)}% below retail` : "Check current price"}
                     </span>
                   </div>
                   {galleryImages.length > 1 ? (
@@ -242,22 +230,22 @@ export default function TodayPage({
                   <div className="z-promise-item">
                     <ZopliCheckBadgeIcon size={20} />
                     <div>
-                      <strong>Highest Quality</strong>
-                      <span>Hand-curated daily</span>
+                      <strong>Picked by hand</strong>
+                      <span>One item a day</span>
                     </div>
                   </div>
                   <div className="z-promise-item">
                     <ZopliTagIcon size={19} />
                     <div>
-                      <strong>Retailer Price</strong>
-                      <span>Checked at source</span>
+                      <strong>Price checked</strong>
+                      <span>At the retailer</span>
                     </div>
                   </div>
                   <div className="z-promise-item">
                     <ZopliShieldIcon size={20} />
                     <div>
-                      <strong>Direct Fulfillment</strong>
-                      <span>Checkout at retailer</span>
+                      <strong>Retailer checkout</strong>
+                      <span>No Zopli account needed</span>
                     </div>
                   </div>
                 </div>
@@ -266,11 +254,11 @@ export default function TodayPage({
               {/* RIGHT COLUMN: Crisp Typography, Price Box, Clean "Buy It Now", Ritual & Accordions */}
               <div className="z-hero-detail-col">
                 <div className="z-drop-meta">
-                  <span>DROP #{String(drop.dropNumber).padStart(3, "0")}</span>
+                  <span>Drop {String(drop.dropNumber).padStart(3, "0")}</span>
                   {drop.dropType === "showpiece" && (
                     <>
                       <span className="z-meta-sep" aria-hidden="true" />
-                      <span className="z-meta-showpiece">The Weekly Showpiece</span>
+                      <span className="z-meta-showpiece">Weekly showpiece</span>
                     </>
                   )}
                   <span className="z-meta-sep" aria-hidden="true" />
@@ -311,8 +299,8 @@ export default function TodayPage({
                 <div className="z-buy-panel">
                   <div className="z-price-row">
                     <div className="z-price-stack">
-                      <span className="z-price-big">{priceIsFresh ? `$${drop.currentPrice.toFixed(2)}` : "See retailer"}</span>
-                      {priceIsFresh && drop.listMsrp != null && <span className="z-price-was">${drop.listMsrp.toFixed(2)} {drop.priceBasis === "new_retail" ? (drop.itemCondition === "new" ? "original retail" : "retail when new") : "retailer list"}</span>}
+                      <span className="z-price-big">{priceIsFresh ? `$${drop.currentPrice.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : "See retailer"}</span>
+                      {priceIsFresh && drop.listMsrp != null && <span className="z-price-was">${drop.listMsrp.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {drop.priceBasis === "new_retail" ? (drop.itemCondition === "new" ? "original retail" : "retail when new") : "retailer list"}</span>}
                       {priceIsFresh && drop.savingsAmount >= 1 && (
                         <span className="z-price-savings">You save ${Math.round(drop.savingsAmount).toLocaleString("en-US")}</span>
                       )}
@@ -552,18 +540,10 @@ export default function TodayPage({
         )}
       </div>
 
-      {/* PARTAKE-INSPIRED BOLD FLOWING MARQUEE BAND */}
-      <div className="z-marquee-band" aria-hidden="true">
-        <div className="z-marquee-track">
-          {[0, 1].map((dup) => (
-            <div className="z-marquee-group" key={dup}>
-              {MARQUEE_ITEMS.map((text) => (
-                <span className="z-marquee-item" key={`${dup}-${text}`}>
-                  <ZopliSparkIcon size={15} />
-                  <span>{text}</span>
-                </span>
-              ))}
-            </div>
+      <div className="z-proof-strip">
+        <div className="z-container z-proof-inner">
+          {PROOF_ITEMS.map((text) => (
+            <span className="z-proof-item" key={text}>{text}</span>
           ))}
         </div>
       </div>
@@ -688,7 +668,7 @@ export default function TodayPage({
           {/* Mobile Sticky Bottom Buy Bar */}
           <div className="z-mobile-bar">
             <div>
-              <div className="z-mobile-price">{priceIsFresh ? `$${drop.currentPrice.toFixed(2)}` : "See retailer"}</div>
+              <div className="z-mobile-price">{priceIsFresh ? `$${drop.currentPrice.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : "See retailer"}</div>
               <div className="z-mobile-save">
                 {priceIsFresh
                   ? drop.savingsAmount >= 1

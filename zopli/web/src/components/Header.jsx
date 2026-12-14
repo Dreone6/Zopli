@@ -1,9 +1,7 @@
 import { useEffect, useState } from "react";
 import {
-  ZopliBookIcon,
   ZopliClockIcon,
   ZopliFlameIcon,
-  ZopliSparkIcon,
   ZopliUmbrellaIcon,
   ZopliUserIcon,
 } from "./ZopliIcons";
@@ -64,7 +62,7 @@ export default function Header({
           >
             <img src="/images/zopli-wordmark.svg" alt="Zopli" className="z-brand-logo" />
             <span className="z-brand-divider" aria-hidden="true" />
-            <span className="z-brand-tagline">One Day. One Deal. One Surprise.</span>
+            <span className="z-brand-tagline">One day, one deal, one surprise</span>
           </button>
 
           <nav className="z-nav-links" aria-label="Primary navigation">
@@ -74,7 +72,6 @@ export default function Header({
               className={`z-nav-btn ${isToday ? "is-active" : ""}`}
               onClick={() => navigate("/")}
             >
-              <ZopliSparkIcon size={15} />
               <span>Today</span>
             </button>
             <button
@@ -83,7 +80,6 @@ export default function Header({
               className={`z-nav-btn ${isArchive ? "is-active" : ""}`}
               onClick={() => navigate("/archive")}
             >
-              <ZopliBookIcon size={15} />
               <span>Archive</span>
             </button>
             {import.meta.env.DEV && (
@@ -114,7 +110,7 @@ export default function Header({
             <div className="z-clock-chip" title="Next daily surprise drops at Midnight EST">
               <ZopliClockIcon size={16} />
               <div className="z-clock-stack">
-                <span className="z-clock-label">Next Drop</span>
+                <span className="z-clock-label">Next drop in</span>
                 <span className="z-clock-digits">{countdown}</span>
               </div>
             </div>

@@ -1,6 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "./styles/index.css";
+import "./styles/unslop.css";
 import App from "./App.jsx";
 import { inject } from "@vercel/analytics";
 import { captureAttribution } from "./lib/attribution";
