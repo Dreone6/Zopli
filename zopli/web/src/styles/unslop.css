@@ -598,3 +598,28 @@ body {
 .z-parcel-subtitle {
   max-width: 480px;
 }
+
+/* ---------- Deal page layout: bigger photo, price higher (Dec 14) ---------- */
+@media (min-width: 900px) {
+  .z-hero-stage {
+    grid-template-columns: 1.35fr 1fr;
+    gap: 48px;
+  }
+}
+.z-photo-gallery {
+  aspect-ratio: 1 / 1;
+}
+.z-hero-title {
+  font-size: clamp(26px, 2.6vw, 34px);
+}
+/* Price box sits right under the title; notes and description follow it */
+.z-hero-detail-col > .z-inline-actions {
+  order: 1;
+}
+.z-hero-detail-col > .z-guest-note,
+.z-hero-detail-col > .z-hero-sub {
+  order: 2;
+}
+.z-hero-detail-col > .z-accordions {
+  order: 3;
+}
