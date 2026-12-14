@@ -555,11 +555,17 @@ body {
     width: 100%;
   }
   .z-promise-strip {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(3, 1fr);
   }
-  .z-promise-item + .z-promise-item {
-    border-left: none;
-    border-top: 1px solid var(--z-border);
+  .z-promise-item {
+    padding: 12px;
+    font-size: 12px;
+  }
+  .z-promise-item svg {
+    display: none;
+  }
+  .z-promise-item strong {
+    font-size: 13px;
   }
   .z-brand-tagline {
     display: none;
