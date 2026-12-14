@@ -347,13 +347,13 @@ export default function TodayPage({
                     onClick={() => onBuyClick(drop)}
                   >
                     <span>
-                      {`See product at ${drop.brand}`}
+                      {`See product at ${drop.merchantName || drop.brand}`}
                     </span>
                     <ZopliArrowUpRightIcon size={19} />
                   </a>
 
                   <p className="z-guest-note" id="guest-checkout-note">
-                    Guest checkout. No Zopli account needed; you buy directly from {drop.brand}.
+                    Guest checkout. No Zopli account needed; you buy directly from {drop.merchantName || drop.brand}.
                   </p>
 
                   <p className="z-ftc-micro">
@@ -528,7 +528,8 @@ export default function TodayPage({
                   <ul>{drop.editorialCons.map((point) => <li key={point}>{point}</li>)}</ul>
                 </div>
               </div>
-              {drop.ownerSummary && (
+              {/* owner_summary also carries internal pick notes from the queue, so it stays off the public page until real review summaries get their own field. */}
+              {false && drop.ownerSummary && (
                 <div className="z-editorial-card" style={{ marginTop: 16 }}>
                   <h3>What owners say</h3>
                   <p style={{ margin: 0 }}>{drop.ownerSummary}</p>
@@ -704,7 +705,7 @@ export default function TodayPage({
               className="z-btn-orange"
               style={{ flex: 1, justifyContent: "center", textDecoration: "none", padding: "12px 16px" }}
             >
-              <span>See at {drop.brand}</span>
+              <span>See at {drop.merchantName || drop.brand}</span>
               <ZopliArrowUpRightIcon size={16} />
             </a>
           </div>
