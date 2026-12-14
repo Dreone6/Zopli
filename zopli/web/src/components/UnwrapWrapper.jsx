@@ -53,8 +53,8 @@ export default function UnwrapWrapper({ drop, onUnwrap, onEnableInstantOpen }) {
               <div className="z-clue-icon">
                 <ZopliStarIcon size={17} />
               </div>
-              <span className="z-clue-value">{drop.rating != null ? drop.rating.toFixed(1) : "200W"}</span>
-              <span className="z-clue-label">{drop.rating != null ? `${drop.reviewCount.toLocaleString()} Reviews` : "Rated output"}</span>
+              <span className="z-clue-value">{drop.rating != null ? drop.rating.toFixed(1) : `$${Math.round((drop.typical90dPrice ?? drop.listMsrp ?? drop.currentPrice) - drop.currentPrice).toLocaleString()}`}</span>
+              <span className="z-clue-label">{drop.rating != null ? `${drop.reviewCount.toLocaleString()} Reviews` : "You save"}</span>
             </div>
             <div className="z-clue-cell">
               <div className="z-clue-icon">
